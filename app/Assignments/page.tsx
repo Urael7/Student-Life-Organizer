@@ -1,93 +1,87 @@
 'use client'
 
 import Sidebar from '../components/Sidebar'
-import { useState } from 'react'
-import { Search, Filter, Plus, Calendar, BookOpen, CheckCircle, Clock, X } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { Search, Filter, Plus, Calendar, BookOpen, CheckCircle, Clock, X, Upload, Download, Paperclip } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-
-type Assignment = {
-  id: number
-  title: string
-  subject: string
-  description: string
-  dueDate: string
-  priority: 'High' | 'Medium' | 'Low'
-  status: 'Pending' | 'Completed' | 'Overdue'
-  completed: boolean
-}
+import { getAssignments, createAssignment, updateAssignment, submitAssignmentFile, downloadAssignmentFile, Assignment } from '@/lib/api'
+import { useUser } from '../components/UserProvider'
+import { useAppData } from '../components/AppDataProvider'
 
 export default function AssignmentsPage() {
   const router = useRouter();
+  const { avatarSrc } = useUser()
+  const { refreshStats } = useAppData()
+
+  const [assignments, setAssignments] = useState<Assignment[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState('')
+
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('All Status')
   const [subjectFilter, setSubjectFilter] = useState('All Subjects')
   const [dueFilter, setDueFilter] = useState('Due Date')
   const [showAddPopup, setShowAddPopup] = useState(false)
 
+  // Add Assignment Form State
+  const [newTitle, setNewTitle] = useState('')
+  const [newDescription, setNewDescription] = useState('')
+  const [newSubject, setNewSubject] = useState('')
+  const [newDueDate, setNewDueDate] = useState('')
+
+  const fetchAssignments = async () => {
+    try {
+      const data = await getAssignments();
+      setAssignments(data);
+    } catch (err) {
+      setError('Failed to fetch assignments');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchAssignments();
+  }, []);
+
   const handleProfileClick = () => {
     router.push('/profile');
   };
 
-  const [assignments, setAssignments] = useState<Assignment[]>([
-    {
-      id: 1,
-      title: 'Calculus Problem Set 5',
-      subject: 'Mathematics',
-      description: 'Complete problems 1-20 from Chapter 3',
-      dueDate: '2023-10-15',
-      priority: 'High',
-      status: 'Pending',
-      completed: false,
-    },
-    {
-      id: 2,
-      title: 'Programming Project',
-      subject: 'Computer Science',
-      description: 'Build a web application using React',
-      dueDate: '2023-10-20',
-      priority: 'High',
-      status: 'Pending',
-      completed: false,
-    },
-    {
-      id: 3,
-      title: 'Physics Lab Report',
-      subject: 'Physics',
-      description: 'Write report on pendulum experiment',
-      dueDate: '2023-10-12',
-      priority: 'Medium',
-      status: 'Completed',
-      completed: true,
-    },
-    {
-      id: 4,
-      title: 'History Essay',
-      subject: 'History',
-      description: 'Write 1000-word essay on Industrial Revolution',
-      dueDate: '2023-10-18',
-      priority: 'Medium',
-      status: 'Pending',
-      completed: false,
-    },
-    {
-      id: 5,
-      title: 'Chemistry Quiz',
-      subject: 'Chemistry',
-      description: 'Study chapters 5-7 for quiz',
-      dueDate: '2023-10-10',
-      priority: 'Low',
-      status: 'Completed',
-      completed: true,
-    },
-  ])
+  const toggleComplete = async (id: string) => {
+    const target = assignments.find(a => a._id === id);
+    if (!target) return;
+    try {
+      const updated = await updateAssignment(id, {
+        completed: !target.completed,
+        status: target.completed ? 'Pending' : 'Completed'
+      });
+      setAssignments(assignments.map(a => a._id === id ? updated : a));
+      refreshStats();
+    } catch (err) {
+      setError('Failed to update assignment status');
+    }
+  };
 
-  const toggleComplete = (id: number) => {
-    setAssignments(assignments.map(assignment =>
-      assignment.id === id
-        ? { ...assignment, completed: !assignment.completed, status: assignment.completed ? 'Pending' : 'Completed' }
-        : assignment
-    ))
-  }
+  const handleFileUpload = async (id: string, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const updated = await submitAssignmentFile(id, file);
+      setAssignments(assignments.map(a => a._id === id ? updated : a));
+      refreshStats();
+    } catch (err) {
+      setError('Failed to upload submission file');
+    }
+  };
+
+  const handleFileDownload = async (id: string, filename: string) => {
+    try {
+      await downloadAssignmentFile(id, filename);
+    } catch (err) {
+      setError('Failed to download submission file');
+    }
+  };
 
   const getPriorityColor = (priority: string) => {
     switch (priority) {
@@ -111,7 +105,8 @@ export default function AssignmentsPage() {
     const today = new Date()
     const due = new Date(dueDate)
     const diffTime = due.getTime() - today.getTime()
-    return Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+    return isNaN(diffDays) ? 0 : diffDays;
   }
 
   const filteredAssignments = assignments.filter(assignment => {
@@ -127,30 +122,26 @@ export default function AssignmentsPage() {
     return matchesSearch && matchesStatus && matchesSubject && matchesDue
   })
 
-  // Add Assignment Form State
-  const [newTitle, setNewTitle] = useState('')
-  const [newDescription, setNewDescription] = useState('')
-  const [newSubject, setNewSubject] = useState('')
-  const [newDueDate, setNewDueDate] = useState('')
-
-  const handleAddAssignment = (e: React.FormEvent) => {
+  const handleAddAssignment = async (e: React.FormEvent) => {
     e.preventDefault()
-    const newAssignment: Assignment = {
-      id: assignments.length + 1,
-      title: newTitle,
-      subject: newSubject,
-      description: newDescription,
-      dueDate: newDueDate,
-      priority: 'Medium',
-      status: 'Pending',
-      completed: false,
+    try {
+      const created = await createAssignment({
+        title: newTitle,
+        subject: newSubject,
+        description: newDescription,
+        dueDate: newDueDate,
+        priority: 'Medium',
+      })
+      setAssignments([created, ...assignments])
+      setShowAddPopup(false)
+      setNewTitle('')
+      setNewDescription('')
+      setNewSubject('')
+      setNewDueDate('')
+      refreshStats()
+    } catch (err) {
+      setError('Failed to create assignment')
     }
-    setAssignments([...assignments, newAssignment])
-    setShowAddPopup(false)
-    setNewTitle('')
-    setNewDescription('')
-    setNewSubject('')
-    setNewDueDate('')
   }
 
   return (
@@ -172,7 +163,7 @@ export default function AssignmentsPage() {
                   className="w-12 h-12 rounded-full overflow-hidden shadow-lg hover:scale-110 transition-transform duration-200 cursor-pointer"
                 >
                   <img
-                    src="/profile.jfif"
+                    src={avatarSrc}
                     alt="Profile"
                     className="w-full h-full object-cover"
                   />
@@ -183,6 +174,8 @@ export default function AssignmentsPage() {
         </header>
 
         <main className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
+          {error && <div className="card p-4 text-sm text-red-600">{error}</div>}
+
           {/* Search + Filters */}
           <div className="card p-6 animate-slide-in-left">
             <div className="flex flex-col lg:flex-row gap-4 lg:items-center lg:justify-between">
@@ -235,63 +228,96 @@ export default function AssignmentsPage() {
           </div>
 
           {/* Assignments List */}
-          <div className="space-y-4 animate-fade-in-up">
-            {filteredAssignments.map((assignment, index) => (
-              <div
-                key={assignment.id}
-                className="card p-6 hover-lift"
-                style={{ animationDelay: `${index * 100}ms` }}
-              >
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-3 mb-3">
-                      <h3 className="text-xl font-semibold text-gray-900">{assignment.title}</h3>
-                      <span className={`px-3 py-1 text-sm font-medium rounded-full border ${getPriorityColor(assignment.priority)}`}>
-                        {assignment.priority}
-                      </span>
-                      <span className={`px-3 py-1 text-sm font-medium rounded-full border ${getStatusColor(assignment.status)}`}>
-                        {assignment.status}
-                      </span>
+          {isLoading ? (
+            <div className="card p-8 text-center text-gray-600">Loading assignments...</div>
+          ) : (
+            <div className="space-y-4 animate-fade-in-up">
+              {filteredAssignments.map((assignment, index) => (
+                <div
+                  key={assignment._id}
+                  className="card p-6 hover-lift"
+                  style={{ animationDelay: `${index * 100}ms` }}
+                >
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-3 mb-3">
+                        <h3 className="text-xl font-semibold text-gray-900">{assignment.title}</h3>
+                        <span className={`px-3 py-1 text-sm font-medium rounded-full border ${getPriorityColor(assignment.priority)}`}>
+                          {assignment.priority}
+                        </span>
+                        <span className={`px-3 py-1 text-sm font-medium rounded-full border ${getStatusColor(assignment.status)}`}>
+                          {assignment.status}
+                        </span>
+                      </div>
+                      <p className="text-gray-700 mb-4">{assignment.description}</p>
+                      
+                      {assignment.submissionOriginalName && (
+                        <div className="text-sm text-green-600 mb-4 flex items-center gap-1.5 p-2 bg-green-50 rounded-lg max-w-md">
+                          <Paperclip className="w-4 h-4" />
+                          <span className="font-medium truncate">
+                            Submitted: {assignment.submissionOriginalName} ({(assignment.submissionFileSize ? assignment.submissionFileSize / 1024 : 0).toFixed(1)} KB)
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="flex items-center gap-4 text-sm text-gray-600">
+                        <div className="flex items-center gap-2">
+                          <BookOpen className="w-4 h-4" />
+                          <span>{assignment.subject}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Calendar className="w-4 h-4" />
+                          <span>Due: {assignment.dueDate}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Clock className="w-4 h-4" />
+                          <span>{daysLeft(assignment.dueDate)} days left</span>
+                        </div>
+                      </div>
                     </div>
-                    <p className="text-gray-700 mb-4">{assignment.description}</p>
-                    <div className="flex items-center gap-4 text-sm text-gray-600">
-                      <div className="flex items-center gap-2">
-                        <BookOpen className="w-4 h-4" />
-                        <span>{assignment.subject}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Calendar className="w-4 h-4" />
-                        <span>Due: {assignment.dueDate}</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Clock className="w-4 h-4" />
-                        <span>{daysLeft(assignment.dueDate)} days left</span>
-                      </div>
+                    
+                    <div className="flex items-center gap-3 ml-6">
+                      <button
+                        onClick={() => toggleComplete(assignment._id)}
+                        className={`p-2 rounded-lg transition-colors duration-200 ${
+                          assignment.completed
+                            ? 'bg-green-100 text-green-600 hover:bg-green-200'
+                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                        }`}
+                        title={assignment.completed ? 'Mark as incomplete' : 'Mark as complete'}
+                      >
+                        <CheckCircle className="w-5 h-5" />
+                      </button>
+
+                      {/* File Upload Button */}
+                      <label className="p-2 rounded-lg bg-blue-100 text-blue-600 hover:bg-blue-200 transition-colors duration-200 cursor-pointer" title="Upload Submission">
+                        <Upload className="w-5 h-5" />
+                        <input
+                          type="file"
+                          className="hidden"
+                          onChange={(e) => handleFileUpload(assignment._id, e)}
+                        />
+                      </label>
+
+                      {/* Download Submission (only if uploaded) */}
+                      {assignment.submissionOriginalName && (
+                        <button
+                          onClick={() => handleFileDownload(assignment._id, assignment.submissionOriginalName || 'submission')}
+                          className="p-2 rounded-lg bg-purple-100 text-purple-600 hover:bg-purple-200 transition-colors duration-200"
+                          title={`Download ${assignment.submissionOriginalName}`}
+                        >
+                          <Download className="w-5 h-5" />
+                        </button>
+                      )}
                     </div>
-                  </div>
-                  <div className="flex items-center gap-3 ml-6">
-                    <button
-                      onClick={() => toggleComplete(assignment.id)}
-                      className={`p-2 rounded-lg transition-colors duration-200 ${
-                        assignment.completed
-                          ? 'bg-green-100 text-green-600 hover:bg-green-200'
-                          : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                      }`}
-                      title={assignment.completed ? 'Mark as incomplete' : 'Mark as complete'}
-                    >
-                      <CheckCircle className="w-5 h-5" />
-                    </button>
-                    <button className="p-2 rounded-lg bg-blue-100 text-blue-600 hover:bg-blue-200 transition-colors duration-200" title="Edit assignment">
-                      <Plus className="w-5 h-5" />
-                    </button>
                   </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
 
           {/* Empty State */}
-          {filteredAssignments.length === 0 && (
+          {!isLoading && filteredAssignments.length === 0 && (
             <div className="text-center py-16 animate-fade-in-up">
               <div className="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-6">
                 <BookOpen className="w-12 h-12 text-gray-400" />
@@ -324,7 +350,10 @@ export default function AssignmentsPage() {
               <p className="text-gray-600">Create a new assignment</p>
             </div>
             
-            <div className="card p-6 text-center hover-lift cursor-pointer">
+            <div className="card p-6 text-center hover-lift cursor-pointer" onClick={() => {
+              const pending = assignments.find(a => !a.completed);
+              if (pending) toggleComplete(pending._id);
+            }}>
               <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <CheckCircle className="w-8 h-8 text-green-600" />
               </div>
@@ -349,7 +378,7 @@ export default function AssignmentsPage() {
       {/* Add Assignment Popup */}
       {showAddPopup && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white p-8 rounded-xl shadow-lg w-full max-w-md relative">
+          <div className="bg-white p-8 rounded-xl shadow-lg w-full max-w-md relative animate-fade-in-up">
             <button
               onClick={() => setShowAddPopup(false)}
               className="absolute top-4 right-4 text-gray-500 hover:text-gray-700"

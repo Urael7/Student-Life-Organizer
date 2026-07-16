@@ -1,0 +1,41 @@
+[
+  {
+    "id": "fae436b4-26f1-47a0-a455-fa1906d3dc99",
+    "createdAt": "2026-07-16T11:20:26.424Z",
+    "updatedAt": "2026-07-16T11:20:26.424Z",
+    "user": "4b9f66dc-8c69-4f43-8e5a-81c634413b95",
+    "title": "Calculus Problem Set 5",
+    "subject": "Mathematics",
+    "description": "Complete problems 1-20 from Chapter 3",
+    "dueDate": "2023-10-15",
+    "priority": "High",
+    "status": "Pending",
+    "completed": false
+  },
+  {
+    "id": "1843f3e7-130d-45d7-999c-927a9d5399a2",
+    "createdAt": "2026-07-16T11:20:26.437Z",
+    "updatedAt": "2026-07-16T11:20:26.437Z",
+    "user": "4b9f66dc-8c69-4f43-8e5a-81c634413b95",
+    "title": "Programming Project",
+    "subject": "Computer Science",
+    "description": "Build a web application using React",
+    "dueDate": "2023-10-20",
+    "priority": "High",
+    "status": "Pending",
+    "completed": false
+  },
+  {
+    "id": "15743dc8-747d-4f17-9515-e834749f12e2",
+    "createdAt": "2026-07-16T11:20:26.444Z",
+    "updatedAt": "2026-07-16T11:20:26.444Z",
+    "user": "4b9f66dc-8c69-4f43-8e5a-81c634413b95",
+    "title": "Physics Lab Report",
+    "subject": "Physics",
+    "description": "Write report on pendulum experiment",
+    "dueDate": "2023-10-12",
+    "priority": "Medium",
+    "status": "Completed",
+    "completed": true
+  }
+]

@@ -4,9 +4,19 @@ import Link from 'next/link'
 import Sidebar from '../components/Sidebar'
 import { Plus, Clock, BookOpen, Calendar, CheckCircle, TrendingUp, Users, Award } from 'lucide-react'
 import { useRouter } from 'next/navigation'
+import { useUser } from '../components/UserProvider'
+import { useAppData } from '../components/AppDataProvider'
+import { useEffect } from 'react'
+import { Assignment } from '@/lib/api'
 
 export default function DashboardPage() {
   const router = useRouter();
+  const { firstName, avatarSrc } = useUser()
+  const { stats, refreshStats } = useAppData()
+
+  useEffect(() => {
+    refreshStats()
+  }, [refreshStats])
 
   const handleProfileClick = () => {
     router.push('/profile');
@@ -25,7 +35,7 @@ export default function DashboardPage() {
             <div className="flex justify-between items-center">
               <div className="animate-fade-in-up">
                 <h1 className="page-title">Dashboard</h1>
-                <p className="page-subtitle mt-1">Welcome back, John! Here&#39;s what&#39;s happening today.</p>
+                <p className="page-subtitle mt-1">Welcome back, {firstName || 'User'}! Here&#39;s what&#39;s happening today.</p>
               </div>
               <div className="flex items-center space-x-4">
                 <button
@@ -34,7 +44,7 @@ export default function DashboardPage() {
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src="/profile.jfif"
+                    src={avatarSrc}
                     alt="Profile"
                     className="w-full h-full object-cover"
                   />
@@ -52,7 +62,7 @@ export default function DashboardPage() {
                 <BookOpen className="w-8 h-8 text-blue-600" />
               </div>
               <h3 className="text-lg font-semibold text-gray-900 mb-2">Active Courses</h3>
-              <p className="text-3xl font-bold text-blue-600">5</p>
+              <p className="text-3xl font-bold text-blue-600">{stats?.counts?.activeCourses ?? 0}</p>
             </div>
             
             <div className="card p-6 text-center hover-lift">
@@ -60,7 +70,7 @@ export default function DashboardPage() {
                 <CheckCircle className="w-8 h-8 text-green-600" />
               </div>
               <h3 className="text-lg font-semibold text-gray-900 mb-2">Completed Tasks</h3>
-              <p className="text-3xl font-bold text-green-600">12</p>
+              <p className="text-3xl font-bold text-green-600">{stats?.counts?.completedTasks ?? 0}</p>
             </div>
             
             <div className="card p-6 text-center hover-lift">
@@ -68,7 +78,7 @@ export default function DashboardPage() {
                 <Clock className="w-8 h-8 text-purple-600" />
               </div>
               <h3 className="text-lg font-semibold text-gray-900 mb-2">Study Hours</h3>
-              <p className="text-3xl font-bold text-purple-600">24</p>
+              <p className="text-3xl font-bold text-purple-600">{stats?.counts?.studyHours ?? 0}</p>
             </div>
             
             <div className="card p-6 text-center hover-lift">
@@ -115,38 +125,55 @@ export default function DashboardPage() {
             </h2>
             
             <div className="space-y-4">
-              <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-lg">
-                <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
-                  <CheckCircle className="w-5 h-5 text-green-600" />
-                </div>
-                <div className="flex-1">
-                  <p className="font-medium text-gray-900">Assignment submitted</p>
-                  <p className="text-sm text-gray-600">Mathematics - Calculus II</p>
-                </div>
-                <span className="text-sm text-gray-500">2 hours ago</span>
-              </div>
-              
-              <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-lg">
-                <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
-                  <BookOpen className="w-5 h-5 text-blue-600" />
-                </div>
-                <div className="flex-1">
-                  <p className="font-medium text-gray-900">New course material</p>
-                  <p className="text-sm text-gray-600">Physics - Mechanics</p>
-                </div>
-                <span className="text-sm text-gray-500">1 day ago</span>
-              </div>
-              
-              <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-lg">
-                <div className="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center">
-                  <Award className="w-5 h-5 text-purple-600" />
-                </div>
-                <div className="flex-1">
-                  <p className="font-medium text-gray-900">Grade posted</p>
-                  <p className="text-sm text-gray-600">Computer Architecture - A+</p>
-                </div>
-                <span className="text-sm text-gray-500">3 days ago</span>
-              </div>
+              {stats && stats.recentAssignments && stats.recentAssignments.length > 0 ? (
+                stats.recentAssignments.map((assignment: Assignment) => (
+                  <div key={assignment._id} className="flex items-center gap-4 p-4 bg-gray-50 rounded-lg">
+                    <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
+                      <BookOpen className="w-5 h-5 text-blue-600" />
+                    </div>
+                    <div className="flex-1">
+                      <p className="font-medium text-gray-900">{assignment.title}</p>
+                      <p className="text-sm text-gray-600">{assignment.subject} - {assignment.status}</p>
+                    </div>
+                    <span className="text-sm text-gray-500">Due: {assignment.dueDate}</span>
+                  </div>
+                ))
+              ) : (
+                <>
+                  <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-lg">
+                    <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
+                      <CheckCircle className="w-5 h-5 text-green-600" />
+                    </div>
+                    <div className="flex-1">
+                      <p className="font-medium text-gray-900">Assignment submitted</p>
+                      <p className="text-sm text-gray-600">Mathematics - Calculus II</p>
+                    </div>
+                    <span className="text-sm text-gray-500">2 hours ago</span>
+                  </div>
+                  
+                  <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-lg">
+                    <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
+                      <BookOpen className="w-5 h-5 text-blue-600" />
+                    </div>
+                    <div className="flex-1">
+                      <p className="font-medium text-gray-900">New course material</p>
+                      <p className="text-sm text-gray-600">Physics - Mechanics</p>
+                    </div>
+                    <span className="text-sm text-gray-500">1 day ago</span>
+                  </div>
+                  
+                  <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-lg">
+                    <div className="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center">
+                      <Award className="w-5 h-5 text-purple-600" />
+                    </div>
+                    <div className="flex-1">
+                      <p className="font-medium text-gray-900">Grade posted</p>
+                      <p className="text-sm text-gray-600">Computer Architecture - A+</p>
+                    </div>
+                    <span className="text-sm text-gray-500">3 days ago</span>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </main>

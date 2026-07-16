@@ -4,6 +4,7 @@ import Sidebar from '../components/Sidebar'
 import { useState } from 'react'
 import { Search, Filter, Plus, Download, Eye, Edit, Trash2, Calendar, DollarSign, TrendingUp, TrendingDown, CreditCard, Wallet, Banknote } from 'lucide-react'
 import { useRouter } from 'next/navigation'
+import { useUser } from '../components/UserProvider'
 
 type Transaction = {
   id: number
@@ -19,6 +20,7 @@ type Transaction = {
 
 export default function TransactionPage() {
   const router = useRouter();
+  const { avatarSrc } = useUser();
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState('All Types')
   const [categoryFilter, setCategoryFilter] = useState('All Categories')
@@ -233,7 +235,7 @@ export default function TransactionPage() {
                   className="w-12 h-12 rounded-full overflow-hidden shadow-lg hover:scale-110 transition-transform duration-200 cursor-pointer"
                 >
                   <img
-                    src="/profile.jfif"
+                    src={avatarSrc}
                     alt="Profile"
                     className="w-full h-full object-cover"
                   />

@@ -4,6 +4,7 @@ import Sidebar from '../components/Sidebar'
 import { useState } from 'react'
 import { TrendingUp, TrendingDown, DollarSign, Calendar, PieChart, BarChart3, Target, AlertCircle, ShoppingCart, Coffee, Home, BookOpen } from 'lucide-react'
 import { useRouter } from 'next/navigation'
+import { useUser } from '../components/UserProvider'
 
 type SpendingCategory = {
   name: string
@@ -21,6 +22,7 @@ type MonthlySpending = {
 
 export default function SpendingAnalysisPage() {
   const router = useRouter();
+  const { avatarSrc } = useUser();
   const [timeRange, setTimeRange] = useState('3 Months')
   const [selectedCategory, setSelectedCategory] = useState('All')
 
@@ -138,7 +140,7 @@ export default function SpendingAnalysisPage() {
                   className="w-12 h-12 rounded-full overflow-hidden shadow-lg hover:scale-110 transition-transform duration-200 cursor-pointer"
                 >
                   <img
-                    src="/profile.jfif"
+                    src={avatarSrc}
                     alt="Profile"
                     className="w-full h-full object-cover"
                   />

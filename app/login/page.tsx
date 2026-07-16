@@ -3,34 +3,36 @@
 import Link from 'next/link';
 import { FormEvent, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import axios from 'axios';
+import { api } from '@/lib/api';
 
 export default function LoginPage() {
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
   const router = useRouter();
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setIsLoading(true);
+    setError('');
     
     const formData = new FormData(e.currentTarget);
     const email = formData.get('email') as string;
     const password = formData.get('password') as string;
-    
-    console.log({
-      email,
-      password,
-      remember: formData.get('remember') === 'on',
-    });
-    
-    // Simulate authentication check
-    // In a real app, you would validate against your backend
-    if (email && password) {
-      // Simulate API call delay
-      setTimeout(() => {
-        setIsLoading(false);
-        router.push('/dashboard');
-      }, 1000);
-    } else {
+
+    try {
+      await api.post('/auth/login', {
+        email,
+        password,
+      });
+
+      router.push('/dashboard');
+    } catch (requestError) {
+      const message = axios.isAxiosError(requestError)
+        ? requestError.response?.data?.message || 'Login failed'
+        : 'Login failed';
+      setError(message);
+    } finally {
       setIsLoading(false);
     }
   };
@@ -49,6 +51,8 @@ export default function LoginPage() {
         </button>
         
         <div className="text-center text-gray-500 mb-4">or</div>
+
+        {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
         
         <form onSubmit={handleSubmit}>
           <input

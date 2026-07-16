@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { useUser } from './UserProvider';
+import { LayoutDashboard, Calendar, BookOpen, ClipboardList, Wallet, Bell, FolderOpen, User, LogOut } from 'lucide-react';
 
 interface SidebarProps {
   className?: string;
@@ -12,16 +14,17 @@ export default function Sidebar({ className = '' }: SidebarProps) {
   const [isOpen, setIsOpen] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
+  const { user, avatarSrc } = useUser();
 
   const navigationItems = [
-    { name: 'Dashboard', href: '/dashboard', icon: '🏠' },
-    { name: 'Class Schedule', href: '/ClassSchedule', icon: '📅' },
-    { name: 'Assignments', href: '/Assignments', icon: '📝' },
-    { name: 'Exams', href: '/Exams', icon: '📋' }, 
-    { name: 'Budget Tracker', href: '/BudgetTracker', icon: '💰' },
-    { name: 'Notifications', href: '/Notifications', icon: '🔔' },
-    { name: 'Profile', href: '/profile', icon: '👤' },
-    { name: 'Resources', href: '/resources', icon: '📚' },
+    { name: 'Dashboard', href: '/dashboard', icon: <LayoutDashboard className="w-5 h-5 text-gray-500" /> },
+    { name: 'Class Schedule', href: '/ClassSchedule', icon: <Calendar className="w-5 h-5 text-gray-500" /> },
+    { name: 'Assignments', href: '/Assignments', icon: <BookOpen className="w-5 h-5 text-gray-500" /> },
+    { name: 'Exams', href: '/Exams', icon: <ClipboardList className="w-5 h-5 text-gray-500" /> }, 
+    { name: 'Budget Tracker', href: '/BudgetTracker', icon: <Wallet className="w-5 h-5 text-gray-500" /> },
+    { name: 'Notifications', href: '/Notifications', icon: <Bell className="w-5 h-5 text-gray-500" /> },
+    { name: 'Resources', href: '/resources', icon: <FolderOpen className="w-5 h-5 text-gray-500" /> },
+    { name: 'Profile', href: '/profile', icon: <User className="w-5 h-5 text-gray-500" /> },
   ];
 
   const toggleSidebar = () => {
@@ -39,7 +42,6 @@ export default function Sidebar({ className = '' }: SidebarProps) {
 
   return (
     <>
-      {/* Hamburger Button */}
       <button
         onClick={toggleSidebar}
         className="fixed top-4 left-4 z-50 p-2 bg-white rounded-lg shadow-lg hover:bg-gray-100 transition-all duration-200 hover:scale-110"
@@ -52,10 +54,8 @@ export default function Sidebar({ className = '' }: SidebarProps) {
         </div>
       </button>
 
-      {/* Sidebar */}
       <div className={`fixed top-0 left-0 h-full w-64 bg-white shadow-xl transform transition-transform duration-300 ease-in-out z-40 ${isOpen ? 'translate-x-0' : '-translate-x-full'} ${className}`}>
         <div className="flex flex-col h-full">
-          {/* Header with Profile Picture */}
           <div className="p-6 border-b border-gray-200">
             <div className="flex flex-col items-center">
               <button
@@ -64,17 +64,16 @@ export default function Sidebar({ className = '' }: SidebarProps) {
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/profile.jfif"
+                  src={avatarSrc}
                   alt="Profile"
                   className="w-full h-full object-cover"
                 />
               </button>
-              <h2 className="text-lg font-semibold text-gray-900">John Doe</h2>
-              <p className="text-sm text-gray-600">Computer Science</p>
+              <h2 className="text-lg font-semibold text-gray-900">{user?.name || 'Loading...'}</h2>
+              <p className="text-sm text-gray-600">{user?.major || ''}</p>
             </div>
           </div>
 
-          {/* Navigation Items */}
           <nav className="flex-1 px-4 py-6">
             <ul className="space-y-2">
               {navigationItems.map((item) => (
@@ -92,7 +91,6 @@ export default function Sidebar({ className = '' }: SidebarProps) {
             </ul>
           </nav>
 
-          {/* Footer */}
           <div className="p-4 border-t border-gray-200">
             <button
               onClick={() => {
@@ -101,14 +99,13 @@ export default function Sidebar({ className = '' }: SidebarProps) {
               }}
               className="flex items-center w-full text-left text-red-600 hover:text-red-700"
             >
-              <span className="mr-3">🚪</span>
+              <LogOut className="w-5 h-5 mr-3 text-red-600" />
               Logout
             </button>
           </div>
         </div>
       </div>
 
-      {/* Overlay (no blur now) */}
       {isOpen && (
         <div
           className="fixed inset-0 bg-black bg-opacity-30 z-30"

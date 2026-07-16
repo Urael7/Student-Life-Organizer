@@ -1,9 +1,12 @@
 "use client";
 
 import Sidebar from '../../components/Sidebar'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { User, Mail, Phone, MapPin, GraduationCap, Calendar, Save, X, Camera, ArrowLeft } from 'lucide-react'
 import { useRouter } from 'next/navigation'
+import { getCurrentUser, updateProfile } from '@/lib/api'
+import { useUser } from '../../components/UserProvider'
+import axios from 'axios'
 
 interface ProfileData {
   firstName: string
@@ -18,27 +21,73 @@ interface ProfileData {
   dateOfBirth: string
 }
 
+function splitName(fullName: string): Pick<ProfileData, 'firstName' | 'lastName'> {
+  const parts = fullName.trim().split(/\s+/);
+  const firstName = parts[0] || '';
+  const lastName = parts.slice(1).join(' ');
+  return { firstName, lastName };
+}
+
+const emptyProfileData: ProfileData = {
+  firstName: '',
+  lastName: '',
+  email: '',
+  phone: '',
+  major: '',
+  year: '',
+  studentId: '',
+  bio: '',
+  address: '',
+  dateOfBirth: '',
+}
+
 export default function ProfileEditPage() {
   const router = useRouter();
+  const { avatarSrc } = useUser();
   const [isEditing, setIsEditing] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [originalProfileData, setOriginalProfileData] = useState<ProfileData>(emptyProfileData)
 
   const handleProfileClick = () => {
     router.push('/profile');
   };
 
-  const [profileData, setProfileData] = useState<ProfileData>({
-    firstName: 'John',
-    lastName: 'Doe',
-    email: 'john.doe@example.com',
-    phone: '(555) 123-4567',
-    major: 'Computer Science',
-    year: 'Junior',
-    studentId: '123456789',
-    bio: 'Computer Science student with interests in artificial intelligence and web development. Passionate about creating innovative solutions and learning new technologies.',
-    address: '123 University Ave, College Town, ST 12345',
-    dateOfBirth: '2000-05-15'
-  })
+  const [profileData, setProfileData] = useState<ProfileData>(emptyProfileData)
+
+  useEffect(() => {
+    async function loadProfile() {
+      try {
+        const user = await getCurrentUser();
+        const { firstName, lastName } = splitName(user.name);
+        const loadedProfile: ProfileData = {
+          firstName,
+          lastName,
+          email: user.email,
+          phone: user.phone,
+          major: user.major,
+          year: user.year,
+          studentId: user.studentId,
+          bio: user.bio,
+          address: user.address,
+          dateOfBirth: user.dateOfBirth,
+        };
+        setProfileData(loadedProfile);
+        setOriginalProfileData(loadedProfile);
+      } catch (requestError) {
+        if (axios.isAxiosError(requestError) && requestError.response?.status === 401) {
+          router.push('/login');
+          return;
+        }
+        setError('Failed to load profile');
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    loadProfile();
+  }, [router]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target
@@ -47,28 +96,36 @@ export default function ProfileEditPage() {
 
   const handleSave = async () => {
     setIsSaving(true)
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 1000))
-    setIsSaving(false)
-    setIsEditing(false)
-    // In a real app, you would save to the backend here
-    alert('Profile updated successfully!')
+    setError('')
+
+    try {
+      await updateProfile({
+        name: `${profileData.firstName} ${profileData.lastName}`.trim(),
+        email: profileData.email,
+        phone: profileData.phone,
+        major: profileData.major,
+        year: profileData.year,
+        studentId: profileData.studentId,
+        bio: profileData.bio,
+        address: profileData.address,
+        dateOfBirth: profileData.dateOfBirth,
+      })
+
+      setOriginalProfileData(profileData)
+      setIsSaving(false)
+      setIsEditing(false)
+      router.push('/profile')
+    } catch (requestError) {
+      const message = axios.isAxiosError(requestError)
+        ? requestError.response?.data?.message || 'Failed to save profile'
+        : 'Failed to save profile'
+      setError(message)
+      setIsSaving(false)
+    }
   }
 
   const handleCancel = () => {
-    // Reset to original data
-    setProfileData({
-      firstName: 'John',
-      lastName: 'Doe',
-      email: 'john.doe@example.com',
-      phone: '(555) 123-4567',
-      major: 'Computer Science',
-      year: 'Junior',
-      studentId: '123456789',
-      bio: 'Computer Science student with interests in artificial intelligence and web development. Passionate about creating innovative solutions and learning new technologies.',
-      address: '123 University Ave, College Town, ST 12345',
-      dateOfBirth: '2000-05-15'
-    })
+    setProfileData(originalProfileData)
     setIsEditing(false)
   }
 
@@ -106,7 +163,7 @@ export default function ProfileEditPage() {
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src="/profile.jfif"
+                    src={avatarSrc}
                     alt="Profile"
                     className="w-full h-full object-cover"
                   />
@@ -117,14 +174,19 @@ export default function ProfileEditPage() {
         </header>
 
         <main className="max-w-4xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
+          {isLoading ? (
+            <div className="card p-8 text-center text-gray-600">Loading profile...</div>
+          ) : (
+          <>
+          {error && <div className="card p-4 text-sm text-red-600">{error}</div>}
           {/* Profile Picture Section */}
           <div className="card p-8 text-center animate-fade-in-up">
             <div className="relative inline-block mb-6">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/profile.jfif"
+                src={avatarSrc}
                 alt="Profile"
-                className="w-32 h-32 rounded-full mx-auto mb-4 border-4 border-white shadow-lg hover:scale-105 transition-transform duration-200"
+                className="w-32 h-32 rounded-full mx-auto mb-4 border-4 border-white shadow-lg hover:scale-105 transition-transform duration-200 object-cover"
               />
               {isEditing && (
                 <label className="absolute bottom-4 right-4 bg-blue-600 p-3 rounded-full cursor-pointer hover:bg-blue-700 transition-colors duration-200 shadow-lg">
@@ -374,6 +436,8 @@ export default function ProfileEditPage() {
               <p className="text-gray-600">Update course details</p>
             </div>
           </div>
+          </>
+          )}
         </main>
       </div>
     </div>

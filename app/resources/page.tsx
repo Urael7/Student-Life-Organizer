@@ -1,52 +1,94 @@
 "use client";
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Sidebar from '../components/Sidebar';
 import { Search, Upload, FileText, FileImage, FileVideo, Download, Eye, Trash2, FolderOpen, Calendar, User } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-
-interface Resource {
-  name: string;
-  author: string;
-  subject: string;
-  fileType: string;
-  uploadDate: string;
-  size: string;
-  downloads: number;
-}
-
-const resourcesData: Resource[] = [
-  { name: 'Physics Formulas.docx', author: 'Robert Johnson', subject: 'Physics', fileType: 'docx', uploadDate: '2023-10-01', size: '2.3 MB', downloads: 45 },
-  { name: 'Chemistry Lab Report.docx', author: 'David Martinez', subject: 'Chemistry', fileType: 'docx', uploadDate: '2023-09-25', size: '1.8 MB', downloads: 32 },
-  { name: 'Programming Guide.pdf', author: 'Jane Smith', subject: 'Computer Science', fileType: 'pdf', uploadDate: '2023-09-20', size: '5.2 MB', downloads: 78 },
-  { name: 'Biology Notes.pdf', author: 'Emily Davis', subject: 'Biology', fileType: 'pdf', uploadDate: '2023-09-15', size: '3.1 MB', downloads: 56 },
-  { name: 'Calculus Notes.pdf', author: 'John Doe', subject: 'Mathematics', fileType: 'pdf', uploadDate: '2023-09-10', size: '4.7 MB', downloads: 89 },
-  { name: 'History Timeline.pptx', author: 'Sarah Wilson', subject: 'History', fileType: 'pptx', uploadDate: '2023-09-05', size: '8.9 MB', downloads: 23 },
-  { name: 'Literature Review.pdf', author: 'Michael Brown', subject: 'English Literature', fileType: 'pdf', uploadDate: '2023-09-01', size: '2.1 MB', downloads: 41 },
-];
+import { getResources, deleteResource, downloadResourceFile, Resource } from '@/lib/api';
+import { useUser } from '../components/UserProvider';
+import { useAppData } from '../components/AppDataProvider';
 
 const ResourcesPage: React.FC = () => {
   const router = useRouter();
-  const [resources] = useState(resourcesData);
+  const { user, avatarSrc } = useUser();
+  const { refreshStats } = useAppData();
+
+  const [resources, setResources] = useState<Resource[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedSubject, setSelectedSubject] = useState('All Subjects');
   const [sortBy, setSortBy] = useState('Upload Date');
+
+  const fetchResources = async () => {
+    try {
+      const data = await getResources();
+      setResources(data);
+    } catch (err) {
+      setError('Failed to fetch resources');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchResources();
+  }, []);
 
   const handleProfileClick = () => {
     router.push('/profile');
   };
 
+  const handleDownload = async (id: string, filename: string) => {
+    try {
+      await downloadResourceFile(id, filename);
+      // Increment download count locally for instant UI update
+      setResources(prev => prev.map(r => r._id === id ? { ...r, downloads: r.downloads + 1 } : r));
+      refreshStats();
+    } catch (err) {
+      setError('Failed to download resource');
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!window.confirm('Are you sure you want to delete this resource?')) return;
+    try {
+      await deleteResource(id);
+      setResources(prev => prev.filter(r => r._id !== id));
+      refreshStats();
+    } catch (err) {
+      setError('Failed to delete resource');
+    }
+  };
+
+  const getFileExtension = (name: string) => {
+    return name.split('.').pop() || 'file';
+  };
+
+  const formatFileSize = (bytes: number) => {
+    if (!bytes) return '0 Bytes';
+    const k = 1024;
+    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+  };
+
   const filteredResources = resources.filter(resource => {
-    const matchesSearch = resource.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         resource.author.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesSubject = selectedSubject === 'All Subjects' || resource.subject === selectedSubject;
+    const matchesSearch = resource.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         (resource.originalName && resource.originalName.toLowerCase().includes(searchTerm.toLowerCase()));
+    
+    // In backend, subject can map to courseCode or category
+    const subjectName = resource.courseCode || resource.category;
+    const matchesSubject = selectedSubject === 'All Subjects' || 
+                           resource.courseCode === selectedSubject || 
+                           resource.category === selectedSubject;
     return matchesSearch && matchesSubject;
   }).sort((a, b) => {
     if (sortBy === 'Upload Date') {
-      return new Date(b.uploadDate).getTime() - new Date(a.uploadDate).getTime();
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     } else if (sortBy === 'Downloads') {
       return b.downloads - a.downloads;
     } else if (sortBy === 'Name') {
-      return a.name.localeCompare(b.name);
+      return a.title.localeCompare(b.title);
     }
     return 0;
   });
@@ -72,7 +114,7 @@ const ResourcesPage: React.FC = () => {
     switch (fileType.toLowerCase()) {
       case 'pdf': return 'bg-red-100 text-red-700 border-red-200';
       case 'docx':
-      case 'doc': return 'bg-blue-100 text-blue-700 border-red-200';
+      case 'doc': return 'bg-blue-100 text-blue-700 border-blue-200';
       case 'pptx':
       case 'ppt': return 'bg-orange-100 text-orange-700 border-orange-200';
       case 'jpg':
@@ -87,8 +129,8 @@ const ResourcesPage: React.FC = () => {
 
   const totalResources = resources.length;
   const totalDownloads = resources.reduce((sum, r) => sum + r.downloads, 0);
-  const contributorCount = new Set(resources.map(r => r.author)).size;
-  const fileTypeCount = new Set(resources.map(r => r.fileType)).size;
+  const contributorCount = new Set(resources.map(r => user?.name || 'Student')).size;
+  const fileTypeCount = new Set(resources.map(r => getFileExtension(r.originalName))).size;
 
   return (
     <div className="min-h-screen bg-gray-50 flex">
@@ -108,9 +150,8 @@ const ResourcesPage: React.FC = () => {
                   onClick={handleProfileClick}
                   className="w-12 h-12 rounded-full overflow-hidden shadow-lg hover:scale-110 transition-transform duration-200 cursor-pointer"
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src="/profile.jfif"
+                    src={avatarSrc}
                     alt="Profile"
                     className="w-full h-full object-cover"
                   />
@@ -128,6 +169,8 @@ const ResourcesPage: React.FC = () => {
         </header>
 
         <main className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
+          {error && <div className="card p-4 text-sm text-red-600">{error}</div>}
+
           {/* Search + Filters */}
           <div className="card p-6 animate-slide-in-left">
             <div className="flex flex-col lg:flex-row gap-4 lg:items-center lg:justify-between">
@@ -154,7 +197,9 @@ const ResourcesPage: React.FC = () => {
                   <option>Biology</option>
                   <option>Mathematics</option>
                   <option>History</option>
-                  <option>English Literature</option>
+                  <option>Lecture Notes</option>
+                  <option>Assignments</option>
+                  <option>Study Guides</option>
                 </select>
                 <select
                   value={sortBy}
@@ -170,66 +215,78 @@ const ResourcesPage: React.FC = () => {
           </div>
 
           {/* Resources List */}
-          <div className="space-y-4 animate-fade-in-up">
-            {filteredResources.map((resource, index) => (
-              <div
-                key={index}
-                className="card p-6 hover-lift"
-                style={{ animationDelay: `${index * 100}ms` }}
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-4 flex-1">
-                    <div className="p-3 bg-gray-50 rounded-lg">
-                      {getFileIcon(resource.fileType)}
-                    </div>
-                    <div className="flex-1">
-                      <div className="flex items-center gap-3 mb-2">
-                        <h3 className="text-lg font-semibold text-gray-900">{resource.name}</h3>
-                        <span className={`px-3 py-1 text-xs font-medium rounded-full border ${getFileTypeColor(resource.fileType)}`}>
-                          {resource.fileType.toUpperCase()}
-                        </span>
+          {isLoading ? (
+            <div className="card p-8 text-center text-gray-600">Loading resources...</div>
+          ) : (
+            <div className="space-y-4 animate-fade-in-up">
+              {filteredResources.map((resource, index) => {
+                const ext = getFileExtension(resource.originalName);
+                return (
+                  <div
+                    key={resource._id}
+                    className="card p-6 hover-lift"
+                    style={{ animationDelay: `${index * 100}ms` }}
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-4 flex-1">
+                        <div className="p-3 bg-gray-50 rounded-lg">
+                          {getFileIcon(ext)}
+                        </div>
+                        <div className="flex-1">
+                          <div className="flex items-center gap-3 mb-2">
+                            <h3 className="text-lg font-semibold text-gray-900">{resource.title}</h3>
+                            <span className={`px-3 py-1 text-xs font-medium rounded-full border ${getFileTypeColor(ext)}`}>
+                              {ext.toUpperCase()}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-4 text-sm text-gray-600">
+                            <div className="flex items-center gap-2">
+                              <User className="w-4 h-4" />
+                              <span>by {user?.name || 'Student'}</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <FolderOpen className="w-4 h-4" />
+                              <span>{resource.courseCode || resource.category}</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <Calendar className="w-4 h-4" />
+                              <span>{new Date(resource.createdAt).toLocaleDateString()}</span>
+                            </div>
+                            <span>{formatFileSize(resource.fileSize)}</span>
+                          </div>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-4 text-sm text-gray-600">
-                        <div className="flex items-center gap-2">
-                          <User className="w-4 h-4" />
-                          <span>by {resource.author}</span>
+                      <div className="flex items-center gap-3">
+                        <div className="text-center">
+                          <p className="text-sm text-gray-600">Downloads</p>
+                          <p className="font-semibold text-gray-900">{resource.downloads}</p>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <FolderOpen className="w-4 h-4" />
-                          <span>{resource.subject}</span>
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => handleDownload(resource._id, resource.originalName)}
+                            className="p-2 rounded-lg hover:bg-green-100 text-green-600 transition-colors duration-200"
+                            title="Download"
+                          >
+                            <Download className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleDelete(resource._id)}
+                            className="p-2 rounded-lg hover:bg-red-100 text-red-600 transition-colors duration-200"
+                            title="Delete"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <Calendar className="w-4 h-4" />
-                          <span>{resource.uploadDate}</span>
-                        </div>
-                        <span>{resource.size}</span>
                       </div>
                     </div>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <div className="text-center">
-                      <p className="text-sm text-gray-600">Downloads</p>
-                      <p className="font-semibold text-gray-900">{resource.downloads}</p>
-                    </div>
-                    <div className="flex gap-2">
-                      <button className="p-2 rounded-lg hover:bg-blue-100 text-blue-600 transition-colors duration-200" title="View">
-                        <Eye className="w-4 h-4" />
-                      </button>
-                      <button className="p-2 rounded-lg hover:bg-green-100 text-green-600 transition-colors duration-200" title="Download">
-                        <Download className="w-4 h-4" />
-                      </button>
-                      <button className="p-2 rounded-lg hover:bg-red-100 text-red-600 transition-colors duration-200" title="Delete">
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
+                );
+              })}
+            </div>
+          )}
 
           {/* Empty State */}
-          {filteredResources.length === 0 && (
+          {!isLoading && filteredResources.length === 0 && (
             <div className="text-center py-16 animate-fade-in-up">
               <div className="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-6">
                 <FolderOpen className="w-12 h-12 text-gray-400" />
@@ -249,39 +306,41 @@ const ResourcesPage: React.FC = () => {
           )}
 
           {/* Quick Stats */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 animate-fade-in-up">
-            <div className="card p-6 text-center hover-lift">
-              <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <FolderOpen className="w-8 h-8 text-blue-600" />
+          {!isLoading && (
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-6 animate-fade-in-up">
+              <div className="card p-6 text-center hover-lift">
+                <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <FolderOpen className="w-8 h-8 text-blue-600" />
+                </div>
+                <h3 className="text-lg font-semibold text-gray-900 mb-2">Total Resources</h3>
+                <p className="text-3xl font-bold text-blue-600">{totalResources}</p>
               </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Total Resources</h3>
-              <p className="text-3xl font-bold text-blue-600">{totalResources}</p>
-            </div>
-            
-            <div className="card p-6 text-center hover-lift">
-              <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <Download className="w-8 h-8 text-green-600" />
+              
+              <div className="card p-6 text-center hover-lift">
+                <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <Download className="w-8 h-8 text-green-600" />
+                </div>
+                <h3 className="text-lg font-semibold text-gray-900 mb-2">Total Downloads</h3>
+                <p className="text-3xl font-bold text-green-600">{totalDownloads}</p>
               </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Total Downloads</h3>
-              <p className="text-3xl font-bold text-green-600">{totalDownloads}</p>
-            </div>
-            
-            <div className="card p-6 text-center hover-lift">
-              <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <User className="w-8 h-8 text-purple-600" />
+              
+              <div className="card p-6 text-center hover-lift">
+                <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <User className="w-8 h-8 text-purple-600" />
+                </div>
+                <h3 className="text-lg font-semibold text-gray-900 mb-2">Contributors</h3>
+                <p className="text-3xl font-bold text-purple-600">{contributorCount}</p>
               </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Contributors</h3>
-              <p className="text-3xl font-bold text-purple-600">{contributorCount}</p>
-            </div>
-            
-            <div className="card p-6 text-center hover-lift">
-              <div className="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <FileText className="w-8 h-8 text-orange-600" />
+              
+              <div className="card p-6 text-center hover-lift">
+                <div className="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                  <FileText className="w-8 h-8 text-orange-600" />
+                </div>
+                <h3 className="text-lg font-semibold text-gray-900 mb-2">File Types</h3>
+                <p className="text-3xl font-bold text-orange-600">{fileTypeCount}</p>
               </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">File Types</h3>
-              <p className="text-3xl font-bold text-orange-600">{fileTypeCount}</p>
             </div>
-          </div>
+          )}
         </main>
       </div>
     </div>

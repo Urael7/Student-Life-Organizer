@@ -1,3 +1,46 @@
+## Student Life Organizer
+
+This project is a Student Life Organizer built with a Next.js frontend and an Express + MongoDB backend.
+
+## Tech Stack
+
+- Frontend: Next.js 15, React 19, TypeScript, Tailwind CSS
+- UI helpers: Lucide React, Framer Motion, Headless UI, Swiper, React Hook Form, Zod
+- Backend: Express.js, cookie-based auth, bcryptjs, jsonwebtoken, multer, Mongoose
+- Storage: MongoDB collections with GridFS for uploaded files
+- Theme support: client-side theme provider with persisted dark/light mode preference
+
+## What It Includes
+
+- Authentication: signup, login, logout, and current-user support
+- Academic modules: dashboard, assignments, class schedule, exams, notifications
+- Finance modules: budget tracker, transactions, spending analysis
+- Resources: upload, list, download, and delete support
+- Profile: read and update profile data
+- Dark mode: a single top-right toggle button
+
+## Running the Project
+
+Frontend:
+
+```bash
+npm run dev
+```
+
+Backend:
+
+```bash
+npm run dev --prefix backend
+```
+
+## Notes
+
+- The backend runs without Docker.
+- Set `MONGODB_URI` in `backend/.env` before starting the backend.
+- Resource uploads are stored in MongoDB GridFS instead of the local filesystem.
+
+---
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started

@@ -1,26 +1,25 @@
-"use client";
+'use client';
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-// Removed Button import; using native <button> instead
+import { api } from '@/lib/api';
 
 export default function LogoutPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [loggedOut, setLoggedOut] = useState(false);
 
-  // Mock logout function (replace with your real auth/session clear logic)
   const handleLogout = async () => {
     setLoading(true);
 
-    // Example: clear localStorage/session
-    localStorage.removeItem("authToken");
-
-    // Simulate async logout delay
-    setTimeout(() => {
-      setLoading(false);
-      setLoggedOut(true);
-    }, 1000);
+    try {
+      await api.post('/auth/logout');
+    } finally {
+      setTimeout(() => {
+        setLoading(false);
+        setLoggedOut(true);
+      }, 1000);
+    }
   };
 
   useEffect(() => {

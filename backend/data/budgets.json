@@ -1,0 +1,11 @@
+[
+  {
+    "id": "7c913a71-41f8-42b9-a0da-dd575c29d325",
+    "createdAt": "2026-07-16T11:20:26.426Z",
+    "updatedAt": "2026-07-16T11:20:26.426Z",
+    "user": "4b9f66dc-8c69-4f43-8e5a-81c634413b95",
+    "month": "Current Month",
+    "used": 1400,
+    "limit": 2000
+  }
+]

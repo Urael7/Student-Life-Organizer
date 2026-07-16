@@ -1,7 +1,11 @@
 "use client";
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import Sidebar from '../components/Sidebar';
 import { User, Mail, Phone, BookOpen, Award, Calendar, Edit3, Save, X, Camera, GraduationCap } from 'lucide-react';
+import { getCurrentUser, updateProfile } from '@/lib/api';
+import { useUser } from '../components/UserProvider';
+import axios from 'axios';
 
 interface Course {
   code: string;
@@ -20,35 +24,106 @@ interface Profile {
   courses: Course[];
 }
 
-const initialProfile: Profile = {
-  name: 'John Doe',
-  major: 'Computer Science',
-  year: 'Junior',
-  studentId: '123456789',
-  email: 'student@example.com',
-  phone: '(555) 123-4567',
-  bio: 'Computer Science student with interests in artificial intelligence and web development.',
-  courses: [
-    { code: 'CS301', name: 'Data Structures and Algorithms', details: '/courses/cs301' },
-    { code: 'MATH201', name: 'Calculus II', details: '/courses/math201' },
-    { code: 'PHYS101', name: 'Introduction to Physics', details: '/courses/phys101' },
-    { code: 'ENG205', name: 'Technical Writing', details: '/courses/eng205' },
-    { code: 'HIST50', name: 'World History', details: '/courses/hist50' },
-  ],
+const staticCourses: Course[] = [
+  { code: 'CS301', name: 'Data Structures and Algorithms', details: '/courses/cs301' },
+  { code: 'MATH201', name: 'Calculus II', details: '/courses/math201' },
+  { code: 'PHYS101', name: 'Introduction to Physics', details: '/courses/phys101' },
+  { code: 'ENG205', name: 'Technical Writing', details: '/courses/eng205' },
+  { code: 'HIST50', name: 'World History', details: '/courses/hist50' },
+];
+
+const emptyProfile: Profile = {
+  name: '',
+  major: '',
+  year: '',
+  studentId: '',
+  email: '',
+  phone: '',
+  bio: '',
+  courses: staticCourses,
 };
 
 const ProfilePage: React.FC = () => {
-  const [profile, setProfile] = useState(initialProfile);
+  const router = useRouter();
+  const { user: ctxUser, avatarSrc, setUser, handleAvatarUpload } = useUser();
+  const [profile, setProfile] = useState<Profile>(emptyProfile);
   const [isEditing, setIsEditing] = useState(false);
   const [editedProfile, setEditedProfile] = useState(profile);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    async function loadProfile() {
+      try {
+        const user = await getCurrentUser();
+        const loadedProfile: Profile = {
+          name: user.name,
+          major: user.major,
+          year: user.year,
+          studentId: user.studentId,
+          email: user.email,
+          phone: user.phone,
+          bio: user.bio,
+          courses: staticCourses,
+        };
+        setProfile(loadedProfile);
+        setEditedProfile(loadedProfile);
+      } catch (requestError) {
+        if (axios.isAxiosError(requestError) && requestError.response?.status === 401) {
+          router.push('/login');
+          return;
+        }
+        setError('Failed to load profile');
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    loadProfile();
+  }, [router]);
 
   const handleEdit = () => {
     setIsEditing(true);
   };
 
-  const handleSave = () => {
-    setProfile(editedProfile);
-    setIsEditing(false);
+  const handleSave = async () => {
+    setIsSaving(true);
+    setError('');
+
+    try {
+      const updatedUser = await updateProfile({
+        name: editedProfile.name,
+        email: editedProfile.email,
+        phone: editedProfile.phone,
+        bio: editedProfile.bio,
+        major: editedProfile.major,
+        year: editedProfile.year,
+      });
+
+      const savedProfile: Profile = {
+        name: updatedUser.name,
+        major: updatedUser.major,
+        year: updatedUser.year,
+        studentId: updatedUser.studentId,
+        email: updatedUser.email,
+        phone: updatedUser.phone,
+        bio: updatedUser.bio,
+        courses: staticCourses,
+      };
+
+      setProfile(savedProfile);
+      setEditedProfile(savedProfile);
+      setUser(updatedUser);
+      setIsEditing(false);
+    } catch (requestError) {
+      const message = axios.isAxiosError(requestError)
+        ? requestError.response?.data?.message || 'Failed to save profile'
+        : 'Failed to save profile';
+      setError(message);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleCancel = () => {
@@ -77,6 +152,7 @@ const ProfilePage: React.FC = () => {
               <div className="flex items-center space-x-4">
                 <button
                   onClick={isEditing ? handleSave : handleEdit}
+                  disabled={isSaving}
                   className={`flex items-center gap-2 ${
                     isEditing ? 'btn-success' : 'btn-primary'
                   }`}
@@ -84,7 +160,7 @@ const ProfilePage: React.FC = () => {
                   {isEditing ? (
                     <>
                       <Save className="w-4 h-4" />
-                      Save Changes
+                      {isSaving ? 'Saving...' : 'Save Changes'}
                     </>
                   ) : (
                     <>
@@ -108,14 +184,19 @@ const ProfilePage: React.FC = () => {
         </header>
 
         <main className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
+          {isLoading ? (
+            <div className="card p-8 text-center text-gray-600">Loading profile...</div>
+          ) : (
+          <>
+          {error && <div className="card p-4 text-sm text-red-600">{error}</div>}
           {/* Profile Header */}
           <div className="card p-8 text-center animate-fade-in-up">
             <div className="relative inline-block mb-6">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/profile.jfif"
+                src={avatarSrc}
                 alt="Profile"
-                className="w-32 h-32 rounded-full mx-auto mb-4 border-4 border-white shadow-lg hover:scale-105 transition-transform duration-200"
+                className="w-32 h-32 rounded-full mx-auto mb-4 border-4 border-white shadow-lg hover:scale-105 transition-transform duration-200 object-cover"
               />
               {isEditing && (
                 <label className="absolute bottom-4 right-4 bg-blue-600 p-3 rounded-full cursor-pointer hover:bg-blue-700 transition-colors duration-200 shadow-lg">
@@ -124,6 +205,16 @@ const ProfilePage: React.FC = () => {
                     type="file"
                     accept="image/*"
                     className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        try {
+                          await handleAvatarUpload(file);
+                        } catch (err) {
+                          setError('Failed to upload profile picture');
+                        }
+                      }
+                    }}
                   />
                 </label>
               )}
@@ -222,20 +313,53 @@ const ProfilePage: React.FC = () => {
             </h3>
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-              <div className="flex items-center gap-3 p-4 bg-gray-50 rounded-lg">
-                <GraduationCap className="w-5 h-5 text-purple-600" />
-                <div>
-                  <p className="text-sm text-gray-600">Major</p>
-                  <p className="font-medium text-gray-900">{profile.major}</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3 p-4 bg-gray-50 rounded-lg">
-                <Calendar className="w-5 h-5 text-orange-600" />
-                <div>
-                  <p className="text-sm text-gray-600">Year</p>
-                  <p className="font-medium text-gray-900">{profile.year}</p>
-                </div>
-              </div>
+              {isEditing ? (
+                <>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Major</label>
+                    <div className="relative">
+                      <GraduationCap className="absolute left-3 top-3 text-purple-600 w-5 h-5" />
+                      <input
+                        type="text"
+                        name="major"
+                        value={editedProfile.major}
+                        onChange={handleChange}
+                        className="input-field pl-10"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Year</label>
+                    <div className="relative">
+                      <Calendar className="absolute left-3 top-3 text-orange-600 w-5 h-5" />
+                      <input
+                        type="text"
+                        name="year"
+                        value={editedProfile.year}
+                        onChange={handleChange}
+                        className="input-field pl-10"
+                      />
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="flex items-center gap-3 p-4 bg-gray-50 rounded-lg">
+                    <GraduationCap className="w-5 h-5 text-purple-600" />
+                    <div>
+                      <p className="text-sm text-gray-600">Major</p>
+                      <p className="font-medium text-gray-900">{profile.major}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 p-4 bg-gray-50 rounded-lg">
+                    <Calendar className="w-5 h-5 text-orange-600" />
+                    <div>
+                      <p className="text-sm text-gray-600">Year</p>
+                      <p className="font-medium text-gray-900">{profile.year}</p>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
             
             <div>
@@ -316,6 +440,8 @@ const ProfilePage: React.FC = () => {
               <p className="text-3xl font-bold text-orange-600">Active</p>
             </div>
           </div>
+          </>
+          )}
         </main>
       </div>
     </div>

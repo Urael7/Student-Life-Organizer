@@ -4,6 +4,9 @@ import Sidebar from '../../components/Sidebar'
 import { useState } from 'react'
 import { Upload, FileText, FileImage, FileVideo, Archive, X, ArrowLeft } from 'lucide-react'
 import { useRouter } from 'next/navigation'
+import { createResource } from '@/lib/api'
+import { useUser } from '../../components/UserProvider'
+import { useAppData } from '../../components/AppDataProvider'
 
 interface UploadForm {
   title: string
@@ -16,6 +19,9 @@ interface UploadForm {
 
 export default function ResourcesUploadPage() {
   const router = useRouter();
+  const { avatarSrc } = useUser()
+  const { refreshStats } = useAppData()
+
   const [isUploading, setIsUploading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState(0)
   const [selectedFiles, setSelectedFiles] = useState<File[]>([])
@@ -89,21 +95,35 @@ export default function ResourcesUploadPage() {
     }
 
     setIsUploading(true)
-    setUploadProgress(0)
+    setUploadProgress(20)
 
-    // Simulate upload progress
-    const interval = setInterval(() => {
-      setUploadProgress(prev => {
-        if (prev >= 100) {
-          clearInterval(interval)
-          setIsUploading(false)
-          alert('Files uploaded successfully!')
-          router.push('/resources')
-          return 100
-        }
-        return prev + 10
+    try {
+      const data = new FormData()
+      data.append('title', formData.title)
+      data.append('description', formData.description)
+      data.append('category', formData.category)
+      data.append('visibility', formData.visibility)
+      data.append('courseCode', formData.courseCode)
+      if (formData.tags.length > 0) {
+        data.append('tags', formData.tags.join(','))
+      }
+      
+      selectedFiles.forEach((file) => {
+        data.append('files', file)
       })
-    }, 200)
+
+      setUploadProgress(60)
+      await createResource(data)
+      setUploadProgress(100)
+
+      alert('Files uploaded successfully!')
+      refreshStats()
+      router.push('/resources')
+    } catch (err) {
+      alert('Failed to upload resources')
+    } finally {
+      setIsUploading(false)
+    }
   }
 
   const goBack = () => {
@@ -143,9 +163,8 @@ export default function ResourcesUploadPage() {
                   onClick={handleProfileClick}
                   className="w-12 h-12 rounded-full overflow-hidden shadow-lg hover:scale-110 transition-transform duration-200 cursor-pointer"
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src="/profile.jfif"
+                    src={avatarSrc}
                     alt="Profile"
                     className="w-full h-full object-cover"
                   />

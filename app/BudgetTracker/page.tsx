@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Home, Plus, BarChart2, ShoppingCart, Coffee, Wallet, TrendingUp, Target, AlertCircle } from "lucide-react";
 import Sidebar from '../components/Sidebar';
 import { useRouter } from 'next/navigation';
+import { useUser } from '../components/UserProvider';
 
 import type { ReactElement } from "react";
 
@@ -17,6 +18,7 @@ interface Transaction {
 
 export default function BudgetTracker() {
   const router = useRouter();
+  const { avatarSrc } = useUser();
   const [balance, setBalance] = useState(258.9);
   const [budget, setBudget] = useState({ used: 1400, limit: 2000 });
   const [transactions, setTransactions] = useState<Transaction[]>([
@@ -93,7 +95,7 @@ export default function BudgetTracker() {
                   className="w-12 h-12 rounded-full overflow-hidden shadow-lg hover:scale-110 transition-transform duration-200 cursor-pointer"
                 >
                   <img
-                    src="/profile.jfif"
+                    src={avatarSrc}
                     alt="Profile"
                     className="w-full h-full object-cover"
                   />
