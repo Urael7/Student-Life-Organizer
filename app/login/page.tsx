@@ -21,10 +21,14 @@ export default function LoginPage() {
     const password = formData.get('password') as string;
 
     try {
-      await api.post('/auth/login', {
+      const response = await api.post<{ user: unknown; token: string }>('/auth/login', {
         email,
         password,
       });
+
+      if (response.data.token) {
+        window.sessionStorage.setItem('authToken', response.data.token);
+      }
 
       router.push('/dashboard');
     } catch (requestError) {

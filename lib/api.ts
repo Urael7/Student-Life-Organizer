@@ -11,6 +11,16 @@ export const api = axios.create({
   },
 });
 
+api.interceptors.request.use((config) => {
+  if (typeof window !== 'undefined') {
+    const token = window.sessionStorage.getItem('authToken');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+  }
+  return config;
+});
+
 export interface UserProfile {
   id: string;
   name: string;
@@ -138,6 +148,7 @@ export async function downloadAssignmentFile(id: string, filename: string): Prom
 
 export interface Resource {
   _id: string;
+  user: string | { _id: string; name: string };
   title: string;
   description: string;
   category: string;

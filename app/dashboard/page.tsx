@@ -81,13 +81,13 @@ export default function DashboardPage() {
               <p className="text-3xl font-bold text-purple-600">{stats?.counts?.studyHours ?? 0}</p>
             </div>
             
-            <div className="card p-6 text-center hover-lift">
+            {/* <div className="card p-6 text-center hover-lift">
               <div className="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <TrendingUp className="w-8 h-8 text-orange-600" />
               </div>
               <h3 className="text-lg font-semibold text-gray-900 mb-2">GPA</h3>
               <p className="text-3xl font-bold text-orange-600">3.8</p>
-            </div>
+            </div> */}
           </div>
 
           {/* Quick Actions */}

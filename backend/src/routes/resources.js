@@ -17,7 +17,14 @@ function getBucket() {
 
 router.get('/', async (req, res, next) => {
   try {
-    const resources = await Resource.find({ user: req.user.id }).sort({ createdAt: -1 });
+    const resources = await Resource.find({
+      $or: [
+        { user: req.user.id },
+        { visibility: 'public' }
+      ]
+    })
+    .populate('user', 'name')
+    .sort({ createdAt: -1 });
     res.json(resources);
   } catch (error) {
     next(error);
@@ -68,7 +75,13 @@ router.post('/', upload.array('files', 10), async (req, res, next) => {
 
 router.get('/:id/download', async (req, res, next) => {
   try {
-    const resource = await Resource.findOne({ _id: req.params.id, user: req.user.id });
+    const resource = await Resource.findOne({
+      _id: req.params.id,
+      $or: [
+        { user: req.user.id },
+        { visibility: 'public' }
+      ]
+    });
 
     if (!resource || !resource.fileId) {
       return res.status(404).json({ message: 'File not found' });

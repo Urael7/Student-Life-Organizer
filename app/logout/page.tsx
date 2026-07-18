@@ -15,6 +15,9 @@ export default function LogoutPage() {
     try {
       await api.post('/auth/logout');
     } finally {
+      if (typeof window !== 'undefined') {
+        window.sessionStorage.removeItem('authToken');
+      }
       setTimeout(() => {
         setLoading(false);
         setLoggedOut(true);

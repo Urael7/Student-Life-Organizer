@@ -65,7 +65,7 @@ router.post('/signup', async (req, res, next) => {
 
     const token = createToken(user);
     res.cookie('authToken', token, cookieOptions());
-    res.status(201).json({ user: publicUser(user) });
+    res.status(201).json({ user: publicUser(user), token });
   } catch (error) {
     next(error);
   }
@@ -93,7 +93,7 @@ router.post('/login', async (req, res, next) => {
 
     const token = createToken(user);
     res.cookie('authToken', token, cookieOptions());
-    res.json({ user: publicUser(user) });
+    res.json({ user: publicUser(user), token });
   } catch (error) {
     next(error);
   }

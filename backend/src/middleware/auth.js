@@ -1,7 +1,7 @@
 const jwt = require('jsonwebtoken');
 
 function authRequired(req, res, next) {
-  const token = req.cookies?.authToken || extractBearerToken(req.headers.authorization);
+  const token = extractBearerToken(req.headers.authorization) || req.cookies?.authToken;
 
   if (!token) {
     return res.status(401).json({ message: 'Authentication required' });

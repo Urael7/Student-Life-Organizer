@@ -129,7 +129,14 @@ const ResourcesPage: React.FC = () => {
 
   const totalResources = resources.length;
   const totalDownloads = resources.reduce((sum, r) => sum + r.downloads, 0);
-  const contributorCount = new Set(resources.map(r => user?.name || 'Student')).size;
+  const contributorCount = new Set(
+    resources.map((r) => {
+      if (typeof r.user === 'object' && r.user) {
+        return r.user._id;
+      }
+      return r.user || 'default';
+    })
+  ).size;
   const fileTypeCount = new Set(resources.map(r => getFileExtension(r.originalName))).size;
 
   return (
@@ -242,7 +249,12 @@ const ResourcesPage: React.FC = () => {
                           <div className="flex items-center gap-4 text-sm text-gray-600">
                             <div className="flex items-center gap-2">
                               <User className="w-4 h-4" />
-                              <span>by {user?.name || 'Student'}</span>
+                              <span>
+                                by{' '}
+                                {typeof resource.user === 'object' && resource.user
+                                  ? resource.user.name
+                                  : (user?.name || 'Student')}
+                              </span>
                             </div>
                             <div className="flex items-center gap-2">
                               <FolderOpen className="w-4 h-4" />
@@ -269,13 +281,18 @@ const ResourcesPage: React.FC = () => {
                           >
                             <Download className="w-4 h-4" />
                           </button>
-                          <button
-                            onClick={() => handleDelete(resource._id)}
-                            className="p-2 rounded-lg hover:bg-red-100 text-red-600 transition-colors duration-200"
-                            title="Delete"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          {user &&
+                            (typeof resource.user === 'object' && resource.user
+                              ? resource.user._id === user.id
+                              : resource.user === user.id) && (
+                            <button
+                              onClick={() => handleDelete(resource._id)}
+                              className="p-2 rounded-lg hover:bg-red-100 text-red-600 transition-colors duration-200"
+                              title="Delete"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>

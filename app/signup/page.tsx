@@ -30,12 +30,16 @@ export default function SignupPage() {
     }
 
     try {
-      await api.post('/auth/signup', {
+      const response = await api.post<{ user: unknown; token: string }>('/auth/signup', {
         name,
         email,
         password,
         phone,
       });
+
+      if (response.data.token) {
+        window.sessionStorage.setItem('authToken', response.data.token);
+      }
 
       router.push('/dashboard');
     } catch (requestError) {
