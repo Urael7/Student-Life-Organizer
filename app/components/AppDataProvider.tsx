@@ -12,7 +12,7 @@ interface AppDataContextValue {
 
 const AppDataContext = createContext<AppDataContextValue | null>(null);
 
-const PUBLIC_PATHS = ['/login', '/signup', '/logout'];
+const PUBLIC_PATHS = ['/', '/login', '/signup', '/logout'];
 
 export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();

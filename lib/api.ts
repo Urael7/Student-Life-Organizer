@@ -251,3 +251,71 @@ export async function deleteScheduleItem(id: string): Promise<void> {
   await api.delete(`/schedule/${id}`);
 }
 
+export interface ApiTransaction {
+  _id: string;
+  description: string;
+  amount: number;
+  type: 'income' | 'expense';
+  category: string;
+  date: string;
+  status: 'completed' | 'pending' | 'failed';
+  paymentMethod: string;
+  reference: string;
+  createdAt?: string;
+}
+
+export async function getTransactions(): Promise<ApiTransaction[]> {
+  const { data } = await api.get<ApiTransaction[]>('/transactions');
+  return data;
+}
+
+export async function createTransaction(
+  item: Omit<ApiTransaction, '_id' | 'createdAt'>
+): Promise<ApiTransaction> {
+  const { data } = await api.post<ApiTransaction>('/transactions', item);
+  return data;
+}
+
+export async function updateTransaction(
+  id: string,
+  updates: Partial<ApiTransaction>
+): Promise<ApiTransaction> {
+  const { data } = await api.patch<ApiTransaction>(`/transactions/${id}`, updates);
+  return data;
+}
+
+export async function deleteTransaction(id: string): Promise<void> {
+  await api.delete(`/transactions/${id}`);
+}
+
+export interface CurrentBudget {
+  _id?: string;
+  month: string;
+  used: number;
+  limit: number;
+  updatedAt?: string;
+}
+
+export async function getCurrentBudget(): Promise<CurrentBudget | null> {
+  const { data } = await api.get<{ budget: CurrentBudget | null }>('/budgets/current');
+  return data.budget;
+}
+
+export async function updateCurrentBudget(
+  budget: Partial<Pick<CurrentBudget, 'month' | 'used' | 'limit'>>
+): Promise<CurrentBudget> {
+  const { data } = await api.put<{ budget: CurrentBudget }>('/budgets/current', budget);
+  return data.budget;
+}
+
+export interface SpendingAnalytics {
+  monthly: { month: string; amount: number }[];
+  categories: { name: string; amount: number; percentage: number }[];
+}
+
+export async function getSpendingAnalytics(): Promise<SpendingAnalytics> {
+  const { data } = await api.get<SpendingAnalytics>('/analytics/spending');
+  return data;
+}
+
+

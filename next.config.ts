@@ -1,16 +1,10 @@
 import type { NextConfig } from "next";
-
-const backendUrl = process.env.BACKEND_URL || "http://localhost:4000";
+import path from "path";
 
 const nextConfig: NextConfig = {
-  async rewrites() {
-    return [
-      {
-        source: "/api/v1/:path*",
-        destination: `${backendUrl}/api/v1/:path*`,
-      },
-    ];
-  },
+  // API routes are handled natively by Next.js route handlers.
+  serverExternalPackages: ['mongoose'],
+  outputFileTracingRoot: path.join(__dirname),
 };
 
 export default nextConfig;

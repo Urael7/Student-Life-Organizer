@@ -1,13 +1,20 @@
 'use client'
 
 import Sidebar from '../components/Sidebar'
-import { useState } from 'react'
-import { Search, Filter, Plus, Download, Eye, Edit, Trash2, Calendar, DollarSign, TrendingUp, TrendingDown, CreditCard, Wallet, Banknote } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Search, Filter, Plus, Download, Eye, Edit, Trash2, Calendar, DollarSign, TrendingUp, TrendingDown, CreditCard, Wallet, Banknote, RefreshCw } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useUser } from '../components/UserProvider'
+import {
+  getTransactions,
+  createTransaction,
+  updateTransaction,
+  deleteTransaction as apiDeleteTransaction,
+  ApiTransaction,
+} from '@/lib/api'
 
 type Transaction = {
-  id: number
+  id: string
   description: string
   amount: number
   type: 'income' | 'expense'
@@ -18,6 +25,20 @@ type Transaction = {
   reference: string
 }
 
+function toLocalTx(t: ApiTransaction): Transaction {
+  return {
+    id: t._id,
+    description: t.description,
+    amount: Number(t.amount || 0),
+    type: t.type,
+    category: t.category,
+    date: t.date,
+    status: t.status,
+    paymentMethod: t.paymentMethod,
+    reference: t.reference,
+  }
+}
+
 export default function TransactionPage() {
   const router = useRouter();
   const { avatarSrc } = useUser();
@@ -26,98 +47,79 @@ export default function TransactionPage() {
   const [categoryFilter, setCategoryFilter] = useState('All Categories')
   const [statusFilter, setStatusFilter] = useState('All Status')
   const [dateRange, setDateRange] = useState('All Time')
+  const [isLoading, setIsLoading] = useState(true)
 
   const handleProfileClick = () => {
     router.push('/profile');
   };
 
-  const [transactions, setTransactions] = useState<Transaction[]>([
-    {
-      id: 1,
-      description: 'Salary Deposit',
-      amount: 2500.00,
-      type: 'income',
-      category: 'Salary',
-      date: '2023-10-15',
-      status: 'completed',
-      paymentMethod: 'Direct Deposit',
-      reference: 'REF-001'
-    },
-    {
-      id: 2,
-      description: 'Grocery Shopping',
-      amount: 85.50,
-      type: 'expense',
-      category: 'Food',
-      date: '2023-10-14',
-      status: 'completed',
-      paymentMethod: 'Credit Card',
-      reference: 'REF-002'
-    },
-    {
-      id: 3,
-      description: 'Freelance Project',
-      amount: 500.00,
-      type: 'income',
-      category: 'Freelance',
-      date: '2023-10-13',
-      status: 'completed',
-      paymentMethod: 'PayPal',
-      reference: 'REF-003'
-    },
-    {
-      id: 4,
-      description: 'Gas Station',
-      amount: 45.00,
-      type: 'expense',
-      category: 'Transportation',
-      date: '2023-10-12',
-      status: 'completed',
-      paymentMethod: 'Debit Card',
-      reference: 'REF-004'
-    },
-    {
-      id: 5,
-      description: 'Online Course',
-      amount: 120.00,
-      type: 'expense',
-      category: 'Education',
-      date: '2023-10-11',
-      status: 'pending',
-      paymentMethod: 'Credit Card',
-      reference: 'REF-005'
-    },
-    {
-      id: 6,
-      description: 'Book Purchase',
-      amount: 25.99,
-      type: 'expense',
-      category: 'Shopping',
-      date: '2023-10-10',
-      status: 'completed',
-      paymentMethod: 'Credit Card',
-      reference: 'REF-006'
+  const [transactions, setTransactions] = useState<Transaction[]>([])
+
+  const loadTransactions = async () => {
+    setIsLoading(true)
+    try {
+      const data = await getTransactions()
+      setTransactions(data.map(toLocalTx))
+    } catch (err) {
+      console.error('Failed to load transactions:', err)
+    } finally {
+      setIsLoading(false)
     }
-  ])
+  }
+
+  useEffect(() => {
+    loadTransactions()
+  }, [])
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [isViewModalOpen, setIsViewModalOpen] = useState(false)
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null)
-  const [newTransaction, setNewTransaction] = useState({ description: '', amount: 0, type: 'income' as 'income' | 'expense', category: '', date: '', status: 'completed' as 'completed' | 'pending' | 'failed', paymentMethod: '', reference: '' })
+  const [newTransaction, setNewTransaction] = useState({
+    description: '',
+    amount: 0,
+    type: 'income' as 'income' | 'expense',
+    category: '',
+    date: new Date().toISOString().split('T')[0],
+    status: 'completed' as 'completed' | 'pending' | 'failed',
+    paymentMethod: '',
+    reference: '',
+  })
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target
     setNewTransaction(prev => ({ ...prev, [name]: name === 'amount' ? parseFloat(value) : value }))
   }
 
-  const handleAddSubmit = (e: React.FormEvent) => {
+  const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    const id = transactions.length ? Math.max(...transactions.map(t => t.id)) + 1 : 1
-    const reference = `REF-${id.toString().padStart(3, '0')}`
-    setTransactions([...transactions, { ...newTransaction, id, reference }])
-    setNewTransaction({ description: '', amount: 0, type: 'income', category: '', date: '', status: 'completed', paymentMethod: '', reference: '' })
-    setIsAddModalOpen(false)
+    try {
+      const ref = `REF-${Math.floor(100 + Math.random() * 900)}`
+      const created = await createTransaction({
+        description: newTransaction.description,
+        amount: newTransaction.amount,
+        type: newTransaction.type,
+        category: newTransaction.category || 'Other',
+        date: newTransaction.date,
+        status: newTransaction.status,
+        paymentMethod: newTransaction.paymentMethod || 'Cash',
+        reference: ref,
+      })
+      setTransactions(prev => [toLocalTx(created), ...prev])
+      setNewTransaction({
+        description: '',
+        amount: 0,
+        type: 'income',
+        category: '',
+        date: new Date().toISOString().split('T')[0],
+        status: 'completed',
+        paymentMethod: '',
+        reference: '',
+      })
+      setIsAddModalOpen(false)
+    } catch (err) {
+      console.error('Failed to add transaction:', err)
+    }
   }
 
   const handleEdit = (transaction: Transaction) => {
@@ -126,11 +128,27 @@ export default function TransactionPage() {
     setIsEditModalOpen(true)
   }
 
-  const handleEditSubmit = (e: React.FormEvent) => {
+  const handleEditSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    setTransactions(transactions.map(t => t.id === selectedTransaction?.id ? { ...newTransaction, id: t.id, reference: t.reference } : t))
-    setIsEditModalOpen(false)
-    setSelectedTransaction(null)
+    if (!selectedTransaction) return
+    try {
+      const updated = await updateTransaction(selectedTransaction.id, {
+        description: newTransaction.description,
+        amount: newTransaction.amount,
+        type: newTransaction.type,
+        category: newTransaction.category,
+        date: newTransaction.date,
+        status: newTransaction.status,
+        paymentMethod: newTransaction.paymentMethod,
+      })
+      setTransactions(prev =>
+        prev.map(t => (t.id === selectedTransaction.id ? toLocalTx(updated) : t))
+      )
+      setIsEditModalOpen(false)
+      setSelectedTransaction(null)
+    } catch (err) {
+      console.error('Failed to update transaction:', err)
+    }
   }
 
   const handleView = (transaction: Transaction) => {
@@ -165,8 +183,14 @@ export default function TransactionPage() {
     }
   }
 
-  const deleteTransaction = (id: number) => {
-    setTransactions(transactions.filter(transaction => transaction.id !== id))
+  const deleteTransaction = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this transaction?')) return;
+    try {
+      await apiDeleteTransaction(id)
+      setTransactions(transactions.filter(transaction => transaction.id !== id))
+    } catch (err) {
+      console.error('Failed to delete transaction:', err)
+    }
   }
 
   const isDateInRange = (dateStr: string, range: string) => {
