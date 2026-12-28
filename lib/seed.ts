@@ -61,9 +61,9 @@ export async function seedDatabase(): Promise<void> {
           { user: user._id, title: 'Physics Lab Report', subject: 'Physics', description: 'Write report on pendulum experiment', dueDate: day(-3), priority: 'Medium', completed: true },
         ]),
         Schedule.insertMany([
-          { user: user._id, day: 'Monday', time: '8:00 AM - 9:00 AM', subject: 'Mathematics', room: '201', professor: 'Dr. Smith', color: 'bg-blue-200 border-blue-500' },
-          { user: user._id, day: 'Monday', time: '10:00 AM - 11:00 AM', subject: 'Physics', room: 'Lab 301', professor: 'Prof. Johnson', color: 'bg-green-200 border-green-500' },
-          { user: user._id, day: 'Tuesday', time: '9:00 AM - 10:00 AM', subject: 'Computer Science', room: 'Computer Lab', professor: 'Dr. Davis', color: 'bg-purple-200 border-purple-500' },
+          { user: user._id, day: 'Monday', time: '8:00 AM - 9:00 AM', subject: 'Mathematics', room: '201', professor: 'Dr. Smith' },
+          { user: user._id, day: 'Monday', time: '10:00 AM - 11:00 AM', subject: 'Physics', room: 'Lab 301', professor: 'Prof. Johnson' },
+          { user: user._id, day: 'Tuesday', time: '9:00 AM - 10:00 AM', subject: 'Computer Science', room: 'Computer Lab', professor: 'Dr. Davis' },
         ]),
         Exam.insertMany([
           { user: user._id, subject: 'Mathematics', title: 'Calculus II - Midterm', date: day(3), time: '9:00 AM', location: 'Hall A', duration: '2 hours', status: 'Upcoming', priority: 'High' },

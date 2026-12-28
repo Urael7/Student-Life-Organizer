@@ -77,7 +77,6 @@ export const scheduleSchema = z.object({
   subject: required('Subject', 100),
   room: required('Room', 100),
   professor: required('Professor', 100),
-  color: z.string().regex(/^bg-[a-z]+-200 border-[a-z]+-500$/).optional(),
 });
 
 export const transactionSchema = z.object({

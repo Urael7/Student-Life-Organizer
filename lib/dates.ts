@@ -83,3 +83,23 @@ export function timeAgo(iso: string, now: number = Date.now()): string {
   }
   return 'Just now';
 }
+
+/** `2026-12-29` -> `Tue, Dec 29`, with the year when it is not this year. */
+export function formatDate(date: string, today: string = todayIn()): string {
+  const time = toUtcMidnight(date);
+  if (Number.isNaN(time)) return date;
+  return new Intl.DateTimeFormat('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: date.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric',
+    timeZone: 'UTC',
+  }).format(time);
+}
+
+/** `2026-12-28` -> `Monday` */
+export function weekdayOf(date: string): string {
+  return new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'UTC' }).format(
+    toUtcMidnight(date)
+  );
+}
