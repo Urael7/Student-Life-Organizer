@@ -21,7 +21,7 @@ import * as transactions from '@/app/api/v1/transactions/route';
 import * as avatar from '@/app/api/v1/users/me/avatar/route';
 import * as me from '@/app/api/v1/users/me/route';
 import { MAX_UPLOAD_BYTES } from '@/lib/config';
-import { addDays, todayIn } from '@/lib/dates';
+import { addDays, todayIn, weekdayOf } from '@/lib/dates';
 import { User } from '@/lib/models/User';
 import { sendPasswordReset } from '@/lib/server/mail';
 import { call, newUser, sessionCookie } from './helpers';
@@ -280,6 +280,36 @@ describe('reminders', () => {
     expect(await unread()).toBe(1);
     await call(notifications.PATCH, { cookie });
     expect(await unread()).toBe(0);
+  });
+});
+
+describe('overview', () => {
+  it('merges open deadlines, soonest first', async () => {
+    const done = await create(assignments.POST, newAssignment({ title: 'Done', dueDate: today }));
+    await call(assignment.PATCH, { cookie, params: { id: done._id }, body: { completed: true } });
+    await create(assignments.POST, newAssignment({ title: 'Later', dueDate: addDays(today, 5) }));
+    await create(assignments.POST, newAssignment({ title: 'Late', dueDate: addDays(today, -1) }));
+    await create(exams.POST, {
+      title: 'Exam',
+      subject: 'Math',
+      date: addDays(today, 2),
+      time: '9:00 AM',
+      location: 'Hall A',
+      duration: '2 hours',
+    });
+
+    const overview = await (await call(summary.GET, { cookie })).json();
+    expect(overview.deadlines.map((item: { title: string }) => item.title)).toEqual(['Late', 'Exam', 'Later']);
+    expect(overview.counts).toMatchObject({ pendingTasks: 2, overdueTasks: 1, completedTasks: 1 });
+    expect(overview.subjects).toEqual(['english', 'math']);
+  });
+
+  it('lists only classes on today\'s weekday', async () => {
+    const lesson = { time: '8:00 AM - 9:00 AM', room: '1', professor: 'Dr. A' };
+    await create(schedule.POST, { ...lesson, subject: 'Art', day: weekdayOf(today) });
+    await create(schedule.POST, { ...lesson, subject: 'Law', day: weekdayOf(addDays(today, 1)) });
+    const { classesToday } = await (await call(summary.GET, { cookie })).json();
+    expect(classesToday.map((item: { subject: string }) => item.subject)).toEqual(['Art']);
   });
 });
 

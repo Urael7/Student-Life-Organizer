@@ -26,3 +26,13 @@ export function weeklyClassHours(items: { time: string }[]): number {
   }, 0);
   return Math.round((minutes / 60) * 10) / 10;
 }
+
+/** Minutes after midnight -> `14:30`, the value a time input expects. */
+export function toTimeInput(minutes: number | null | undefined): string {
+  if (minutes === null || minutes === undefined) return '';
+  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+}
+
+export function byStartTime(a: { time: string }, b: { time: string }): number {
+  return (parseClassTime(a.time)?.start ?? 1440) - (parseClassTime(b.time)?.start ?? 1440);
+}

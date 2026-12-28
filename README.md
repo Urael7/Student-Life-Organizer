@@ -1,6 +1,18 @@
-# Student Life Organizer (LMS)
+# UniMate
 
-A modern, full-stack Academic & Life Management System for students, built entirely on Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, and MongoDB.
+A free planner for students: classes, assignments, exams, study files and a monthly budget in one place.
+
+**Live app: https://student-life-organizer-lemon.vercel.app**
+
+![The Today page in light mode](docs/today-light.png)
+
+| Schedule, dark mode | Spending |
+| --- | --- |
+| ![Weekly timetable in dark mode](docs/schedule-dark.png) | ![Spending charts](docs/spending-light.png) |
+
+![Today, Schedule and Budget on a phone](docs/phone.png)
+
+UniMate is a full-stack app built with Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS and MongoDB.
 
 ---
 
@@ -16,8 +28,8 @@ Originally built as separate frontend and Express backend services, this project
 
 - **Framework**: [Next.js 15](https://nextjs.org/) (App Router & Route Handlers)
 - **Frontend**: [React 19](https://react.dev/), [TypeScript](https://www.typescriptlang.org/)
-- **Styling**: [Tailwind CSS](https://tailwindcss.com/), CSS Variables, Dark/Light Mode Theme Provider
-- **Icons & Carousel**: [Lucide React](https://lucide.dev/), [Swiper](https://swiperjs.com/)
+- **Styling**: [Tailwind CSS](https://tailwindcss.com/) on a small set of colour tokens in `app/globals.css`, with a light and a dark value for each
+- **Icons & Fonts**: [Lucide](https://lucide.dev/), Figtree, Bricolage Grotesque and Noto Sans Ethiopic, served by the app itself
 - **Database & Storage**: [MongoDB](https://www.mongodb.com/) via [Mongoose](https://mongoosejs.com/), MongoDB GridFS for file uploads
 - **Authentication**: JWT in HTTP-only cookies (Bearer tokens also accepted), Bcrypt password hashing
 - **Validation**: Zod, on every API route
@@ -34,7 +46,7 @@ Originally built as separate frontend and Express backend services, this project
   - Complete user profile management with custom theme preference and avatar upload.
 - **📚 Academic Management**:
   - **Assignments**: Filter, prioritize, see what is overdue, and upload/download assignment files via MongoDB GridFS.
-  - **Class Schedule**: Weekly timetable with color-coded subjects, professors, and room locations.
+  - **Class Schedule**: Weekly timetable with a colour for each subject that is the same on every page.
   - **Exams**: Track upcoming exam schedules, durations, and priorities.
   - **Notifications**: Automatic in-app reminders for assignments due within 2 days or overdue, exams within 3 days, and a budget that is 80% used.
 - **💰 Financial Tracker**:
@@ -45,7 +57,7 @@ Originally built as separate frontend and Express backend services, this project
   - Upload documents, lecture notes, and study guides stored securely in MongoDB GridFS.
   - Public, private or course-only access (course-only files are shared with students who have that class on their schedule), tags, categories, and download counter.
 - **🌓 Adaptive Theme**:
-  - One-click dark and light mode toggle with system preference detection and database persistence.
+  - Follows the system setting, switches with one tap, and is saved to the account.
 
 ---
 
@@ -128,9 +140,10 @@ The tests start a temporary MongoDB, downloading it on the first run. To use you
 │   │   ├── schedule/          # Class timetable CRUD
 │   │   ├── transactions/      # Finance transactions
 │   │   └── users/             # User profile, theme, and avatar
-│   ├── (modules)/             # Frontend page views
+│   ├── (app)/                 # Signed-in pages, inside the app shell
+│   ├── (auth)/                # Log in, sign up, password reset
 │   ├── components/            # Reusable UI components & providers
-│   ├── globals.css            # Global Tailwind styling & theme tokens
+│   ├── globals.css            # Colour tokens for both themes, shared classes
 │   └── layout.tsx             # Root layout with providers & theme
 ├── lib/
 │   ├── api.ts                 # Type-safe Axios client

@@ -1,49 +1,43 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
-import "./globals.css";
-import { ThemeProvider } from "./components/ThemeProvider";
-import ThemeToggleButton from "./components/ThemeToggleButton";
-import { UserProvider } from "./components/UserProvider";
-import { AppDataProvider } from "./components/AppDataProvider";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-  display: "swap",
-  fallback: ["system-ui", "sans-serif"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-  display: "swap",
-  fallback: ["monospace"],
-});
+import type { Metadata, Viewport } from 'next'
+import './globals.css'
+import { AppDataProvider } from './components/AppDataProvider'
+import { FeedbackProvider } from './components/FeedbackProvider'
+import { ThemeProvider } from './components/ThemeProvider'
+import { UserProvider } from './components/UserProvider'
+import { SITE_DESCRIPTION, SITE_NAME, siteUrl, THEME_SCRIPT } from '@/lib/site'
 
 export const metadata: Metadata = {
-  title: "Learning Management System",
-  description: "A platform to manage and track your learning progress",
-};
+  metadataBase: new URL(siteUrl()),
+  title: { default: `${SITE_NAME}: your semester in one place`, template: `%s | ${SITE_NAME}` },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  openGraph: { type: 'website', siteName: SITE_NAME, url: '/' },
+  twitter: { card: 'summary_large_image' },
+}
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export const viewport: Viewport = {
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#151e1a' },
+  ],
+}
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
+    // The theme script sets data-theme before React loads.
     <html lang="en" suppressHydrationWarning>
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
+      <body>
         <ThemeProvider>
           <UserProvider>
             <AppDataProvider>
-              <ThemeToggleButton />
-              {children}
+              <FeedbackProvider>{children}</FeedbackProvider>
             </AppDataProvider>
           </UserProvider>
         </ThemeProvider>
       </body>
     </html>
-  );
+  )
 }

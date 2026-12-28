@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { useRouter, usePathname } from 'next/navigation';
 import axios from 'axios';
 import { getCurrentUser, uploadAvatar, UserProfile } from '@/lib/api';
-import { PUBLIC_PATHS } from '@/lib/publicPaths';
+import { isAppPath } from '@/lib/appPaths';
 import { useTheme } from './ThemeProvider';
 
 interface UserContextValue {
@@ -47,7 +47,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     } catch (error) {
       if (axios.isAxiosError(error) && error.response?.status === 401) {
         setUser(null);
-        if (!PUBLIC_PATHS.includes(pathname)) {
+        if (isAppPath(pathname)) {
           router.push('/login');
         }
       }
@@ -55,7 +55,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   }, [pathname, router]);
 
   useEffect(() => {
-    if (PUBLIC_PATHS.includes(pathname)) {
+    if (!isAppPath(pathname)) {
       setIsLoading(false);
       return;
     }
