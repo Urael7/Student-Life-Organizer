@@ -7,7 +7,6 @@ export interface IAssignment extends Document {
   description: string;
   dueDate: string;
   priority: 'High' | 'Medium' | 'Low';
-  status: 'Pending' | 'Completed' | 'Overdue';
   completed: boolean;
   submissionFileId: mongoose.Types.ObjectId | null;
   submissionOriginalName: string;
@@ -24,7 +23,6 @@ const assignmentSchema = new Schema<IAssignment>(
     description: { type: String, default: '' },
     dueDate: { type: String, required: true },
     priority: { type: String, enum: ['High', 'Medium', 'Low'], default: 'Medium' },
-    status: { type: String, enum: ['Pending', 'Completed', 'Overdue'], default: 'Pending' },
     completed: { type: Boolean, default: false },
     submissionFileId: { type: Schema.Types.ObjectId, default: null },
     submissionOriginalName: { type: String, default: '' },

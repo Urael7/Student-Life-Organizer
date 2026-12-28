@@ -1,20 +1,20 @@
 'use client'
 
 import Sidebar from '../components/Sidebar'
-import { useState } from 'react'
-import { Bell, CheckCircle, XCircle, AlertCircle, Info, Clock, Search, Filter, Trash2, Archive } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Bell, CheckCircle, XCircle, AlertCircle, Info, Clock, Search, Trash2 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
+import {
+  AppNotification,
+  deleteNotification,
+  errorMessage,
+  getNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+} from '@/lib/api'
+import { timeAgo } from '@/lib/dates'
+import { useAppData } from '../components/AppDataProvider'
 import { useUser } from '../components/UserProvider'
-
-type Notification = {
-  id: number
-  title: string
-  message: string
-  type: 'info' | 'success' | 'warning' | 'error'
-  timestamp: string
-  read: boolean
-  category: string
-}
 
 export default function NotificationsPage() {
   const router = useRouter();
@@ -28,62 +28,17 @@ export default function NotificationsPage() {
     router.push('/profile');
   };
 
-  const [notifications, setNotifications] = useState<Notification[]>([
-    {
-      id: 1,
-      title: 'Assignment Due Soon',
-      message: 'Your Calculus II assignment is due in 2 days. Don\'t forget to submit!',
-      type: 'warning',
-      timestamp: '2 hours ago',
-      read: false,
-      category: 'Academic'
-    },
-    {
-      id: 2,
-      title: 'Grade Posted',
-      message: 'Your Physics quiz grade has been posted. Check your results!',
-      type: 'success',
-      timestamp: '1 day ago',
-      read: false,
-      category: 'Academic'
-    },
-    {
-      id: 3,
-      title: 'Class Cancelled',
-      message: 'Today\'s Computer Science lecture has been cancelled due to instructor illness.',
-      type: 'info',
-      timestamp: '3 hours ago',
-      read: true,
-      category: 'Schedule'
-    },
-    {
-      id: 4,
-      title: 'Payment Reminder',
-      message: 'Your tuition payment is due next week. Please complete payment to avoid late fees.',
-      type: 'error',
-      timestamp: '2 days ago',
-      read: false,
-      category: 'Financial'
-    },
-    {
-      id: 5,
-      title: 'Library Book Due',
-      message: 'The book "Data Structures and Algorithms" is due for return in 3 days.',
-      type: 'warning',
-      timestamp: '4 hours ago',
-      read: true,
-      category: 'Library'
-    },
-    {
-      id: 6,
-      title: 'New Course Available',
-      message: 'Advanced Machine Learning course is now available for registration.',
-      type: 'info',
-      timestamp: '1 week ago',
-      read: true,
-      category: 'Academic'
-    }
-  ])
+  const { refreshStats } = useAppData()
+  const [notifications, setNotifications] = useState<AppNotification[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    getNotifications()
+      .then(setNotifications)
+      .catch((err) => setError(errorMessage(err, 'Failed to load notifications')))
+      .finally(() => setIsLoading(false))
+  }, [])
 
   const getTypeColor = (type: string) => {
     switch (type) {
@@ -105,15 +60,37 @@ export default function NotificationsPage() {
     }
   }
 
-  const markAsRead = (id: number) => {
-    setNotifications(notifications.map(notification =>
-      notification.id === id ? { ...notification, read: true } : notification
-    ))
+  const handleMarkRead = async (id: string) => {
+    try {
+      const updated = await markNotificationRead(id)
+      setNotifications(prev => prev.map(n => (n._id === id ? updated : n)))
+      refreshStats()
+    } catch (err) {
+      setError(errorMessage(err, 'Failed to mark the notification as read'))
+    }
   }
 
-  const deleteNotification = (id: number) => {
-    setNotifications(notifications.filter(notification => notification.id !== id))
+  const handleMarkAllRead = async () => {
+    try {
+      await markAllNotificationsRead()
+      setNotifications(prev => prev.map(n => ({ ...n, read: true })))
+      refreshStats()
+    } catch (err) {
+      setError(errorMessage(err, 'Failed to mark notifications as read'))
+    }
   }
+
+  const handleDelete = async (id: string) => {
+    try {
+      await deleteNotification(id)
+      setNotifications(prev => prev.filter(n => n._id !== id))
+      refreshStats()
+    } catch (err) {
+      setError(errorMessage(err, 'Failed to delete the notification'))
+    }
+  }
+
+  const categories = [...new Set(notifications.map(n => n.category))]
 
   const filteredNotifications = notifications.filter(notification => {
     const matchesSearch = notification.title.toLowerCase().includes(search.toLowerCase()) ||
@@ -138,7 +115,7 @@ export default function NotificationsPage() {
             <div className="flex justify-between items-center">
               <div className="animate-fade-in-up">
                 <h1 className="page-title">Notifications</h1>
-                <p className="page-subtitle mt-1">Stay updated with important announcements and alerts.</p>
+                <p className="page-subtitle mt-1">Reminders for your deadlines, exams and budget.</p>
               </div>
               <div className="flex items-center space-x-4">
                 <button
@@ -157,6 +134,8 @@ export default function NotificationsPage() {
         </header>
 
         <main className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
+          {error && <div className="card p-4 text-sm text-red-600">{error}</div>}
+
           {/* Quick Stats */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-fade-in-up">
             <div className="card p-6 text-center hover-lift">
@@ -215,10 +194,7 @@ export default function NotificationsPage() {
                   className="input-field lg:w-auto"
                 >
                   <option>All Categories</option>
-                  <option>Academic</option>
-                  <option>Schedule</option>
-                  <option>Financial</option>
-                  <option>Library</option>
+                  {categories.map(category => <option key={category}>{category}</option>)}
                 </select>
                 <label className="flex items-center gap-2">
                   <input
@@ -237,13 +213,13 @@ export default function NotificationsPage() {
           <div className="space-y-4 animate-fade-in-up">
             {filteredNotifications.map((notification, index) => (
               <div
-                key={notification.id}
+                key={notification._id}
                 className={`card p-6 hover-lift ${!notification.read ? 'border-l-4 border-l-blue-500 bg-blue-50' : ''}`}
                 style={{ animationDelay: `${index * 100}ms` }}
               >
-                <div className="flex items-start justify-between">
+                <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                   <div className="flex-1">
-                    <div className="flex items-center gap-3 mb-3">
+                    <div className="flex flex-wrap items-center gap-3 mb-3">
                       <div className={`p-2 rounded-lg ${getTypeColor(notification.type)}`}>
                         {getTypeIcon(notification.type)}
                       </div>
@@ -259,7 +235,7 @@ export default function NotificationsPage() {
                     <div className="flex items-center gap-4 text-sm text-gray-600">
                       <div className="flex items-center gap-2">
                         <Clock className="w-4 h-4" />
-                        <span>{notification.timestamp}</span>
+                        <span>{timeAgo(notification.createdAt)}</span>
                       </div>
                       {!notification.read && (
                         <span className="px-2 py-1 text-xs font-medium bg-blue-100 text-blue-700 rounded-full">
@@ -268,10 +244,10 @@ export default function NotificationsPage() {
                       )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-3 ml-6">
+                  <div className="flex items-center gap-3 md:ml-6">
                     {!notification.read && (
                       <button
-                        onClick={() => markAsRead(notification.id)}
+                        onClick={() => handleMarkRead(notification._id)}
                         className="p-2 rounded-lg bg-green-100 text-green-600 hover:bg-green-200 transition-colors duration-200"
                         title="Mark as read"
                       >
@@ -279,7 +255,7 @@ export default function NotificationsPage() {
                       </button>
                     )}
                     <button
-                      onClick={() => deleteNotification(notification.id)}
+                      onClick={() => handleDelete(notification._id)}
                       className="p-2 rounded-lg bg-red-100 text-red-600 hover:bg-red-200 transition-colors duration-200"
                       title="Delete notification"
                     >
@@ -292,14 +268,21 @@ export default function NotificationsPage() {
           </div>
 
           {/* Empty State */}
-          {filteredNotifications.length === 0 && (
+          {isLoading && (
+            <div className="card p-8 text-center text-gray-600">Loading notifications...</div>
+          )}
+          {!isLoading && filteredNotifications.length === 0 && (
             <div className="text-center py-16 animate-fade-in-up">
               <div className="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-6">
                 <Bell className="w-12 h-12 text-gray-400" />
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-2">No notifications found</h3>
-              <p className="text-gray-600 mb-6">Try adjusting your search or filters.</p>
-              <button
+              <p className="text-gray-600 mb-6">
+                {totalCount === 0
+                  ? 'You will be reminded here before assignments and exams, and when your budget runs low.'
+                  : 'Try adjusting your search or filters.'}
+              </p>
+              {totalCount > 0 && <button
                 onClick={() => {
                   setSearch('');
                   setTypeFilter('All Types');
@@ -309,36 +292,16 @@ export default function NotificationsPage() {
                 className="btn-primary"
               >
                 Clear Filters
-              </button>
+              </button>}
             </div>
           )}
 
-          {/* Quick Actions */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-fade-in-up">
-            <div className="card p-6 text-center hover-lift cursor-pointer">
-              <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <CheckCircle className="w-8 h-8 text-blue-600" />
-              </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Mark All Read</h3>
-              <p className="text-gray-600">Clear all notifications</p>
-            </div>
-            
-            {/* <div className="card p-6 text-center hover-lift cursor-pointer">
-              <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <Archive className="w-8 h-8 text-green-600" />
-              </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Archive</h3>
-              <p className="text-gray-600">Save important notifications</p>
-            </div> */}
-            
-            {/* <div className="card p-6 text-center hover-lift cursor-pointer">
-              <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <Bell className="w-8 h-8 text-purple-600" />
-              </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Settings</h3>
-              <p className="text-gray-600">Configure preferences</p>
-            </div> */}
-          </div>
+          {unreadCount > 0 && (
+            <button onClick={handleMarkAllRead} className="btn-primary flex items-center gap-2">
+              <CheckCircle className="w-4 h-4" />
+              Mark All as Read
+            </button>
+          )}
         </main>
       </div>
     </div>

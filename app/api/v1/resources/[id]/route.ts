@@ -1,75 +1,33 @@
-import { NextRequest, NextResponse } from 'next/server';
-import mongoose from 'mongoose';
-import { connectDB } from '@/lib/db';
-import { seedDatabase } from '@/lib/seed';
+import { NextResponse } from 'next/server';
 import { Resource } from '@/lib/models/Resource';
-import { requireAuth, isAuthError } from '@/lib/auth';
+import { removeFile } from '@/lib/server/files';
+import { authedRoute, HttpError, readJson, requireObjectId } from '@/lib/server/http';
+import { resourceUpdateSchema } from '@/lib/validation';
 
-function getBucket() {
-  return new mongoose.mongo.GridFSBucket(mongoose.connection.db!, {
-    bucketName: 'resourceUploads',
+type Params = { id: string };
+
+export const PATCH = authedRoute<Params>(async (request, user, { id }) => {
+  const updates = await readJson(request, resourceUpdateSchema);
+  const resource = await Resource.findOne({
+    _id: requireObjectId(id, 'Resource'),
+    user: user.id,
   });
-}
+  if (!resource) throw new HttpError(404, 'Resource not found');
 
-// PATCH /api/v1/resources/[id]
-export async function PATCH(
-  request: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
-  await connectDB();
-  await seedDatabase();
-
-  const auth = await requireAuth(request);
-  if (isAuthError(auth)) return auth;
-
-  const { id } = await context.params;
-
-  try {
-    const body = await request.json();
-    const resource = await Resource.findOneAndUpdate(
-      { _id: id, user: auth.id },
-      body,
-      { new: true }
-    );
-
-    if (!resource) {
-      return NextResponse.json({ message: 'Resource not found' }, { status: 404 });
-    }
-
-    return NextResponse.json(resource);
-  } catch (error) {
-    console.error('Resource PATCH error:', error);
-    return NextResponse.json({ message: 'Internal server error' }, { status: 500 });
+  resource.set(updates);
+  if (resource.visibility === 'course' && !resource.courseCode) {
+    throw new HttpError(400, 'Enter the course for a course-only resource');
   }
-}
+  await resource.save();
+  return NextResponse.json(resource);
+});
 
-// DELETE /api/v1/resources/[id]
-export async function DELETE(
-  request: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
-  await connectDB();
-  await seedDatabase();
-
-  const auth = await requireAuth(request);
-  if (isAuthError(auth)) return auth;
-
-  const { id } = await context.params;
-
-  try {
-    const resource = await Resource.findOneAndDelete({ _id: id, user: auth.id });
-
-    if (!resource) {
-      return NextResponse.json({ message: 'Resource not found' }, { status: 404 });
-    }
-
-    if (resource.fileId) {
-      await getBucket().delete(resource.fileId);
-    }
-
-    return new NextResponse(null, { status: 204 });
-  } catch (error) {
-    console.error('Resource DELETE error:', error);
-    return NextResponse.json({ message: 'Internal server error' }, { status: 500 });
-  }
-}
+export const DELETE = authedRoute<Params>(async (_request, user, { id }) => {
+  const resource = await Resource.findOneAndDelete({
+    _id: requireObjectId(id, 'Resource'),
+    user: user.id,
+  });
+  if (!resource) throw new HttpError(404, 'Resource not found');
+  await removeFile('resourceUploads', resource.fileId);
+  return new NextResponse(null, { status: 204 });
+});

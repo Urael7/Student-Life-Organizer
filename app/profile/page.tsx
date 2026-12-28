@@ -1,16 +1,17 @@
 "use client";
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Sidebar from '../components/Sidebar';
-import { User, Mail, Phone, BookOpen, Award, Calendar, Edit3, Save, X, Camera, GraduationCap } from 'lucide-react';
-import { getCurrentUser, updateProfile } from '@/lib/api';
+import { User, Mail, Phone, BookOpen, Award, Calendar, CheckCircle, ClipboardList, Clock, Edit3, Save, X, Camera, GraduationCap } from 'lucide-react';
+import { errorMessage, getCurrentUser, getSchedule, updateProfile } from '@/lib/api';
 import { useUser } from '../components/UserProvider';
+import { useAppData } from '../components/AppDataProvider';
 import axios from 'axios';
 
 interface Course {
-  code: string;
   name: string;
-  details: string;
+  professor: string;
 }
 
 interface Profile {
@@ -21,16 +22,7 @@ interface Profile {
   email: string;
   phone: string;
   bio: string;
-  courses: Course[];
 }
-
-const staticCourses: Course[] = [
-  { code: 'CS301', name: 'Data Structures and Algorithms', details: '/courses/cs301' },
-  { code: 'MATH201', name: 'Calculus II', details: '/courses/math201' },
-  { code: 'PHYS101', name: 'Introduction to Physics', details: '/courses/phys101' },
-  { code: 'ENG205', name: 'Technical Writing', details: '/courses/eng205' },
-  { code: 'HIST50', name: 'World History', details: '/courses/hist50' },
-];
 
 const emptyProfile: Profile = {
   name: '',
@@ -40,12 +32,13 @@ const emptyProfile: Profile = {
   email: '',
   phone: '',
   bio: '',
-  courses: staticCourses,
 };
 
 const ProfilePage: React.FC = () => {
   const router = useRouter();
-  const { user: ctxUser, avatarSrc, setUser, handleAvatarUpload } = useUser();
+  const { avatarSrc, setUser, handleAvatarUpload } = useUser();
+  const { stats } = useAppData();
+  const [courses, setCourses] = useState<Course[]>([]);
   const [profile, setProfile] = useState<Profile>(emptyProfile);
   const [isEditing, setIsEditing] = useState(false);
   const [editedProfile, setEditedProfile] = useState(profile);
@@ -56,7 +49,12 @@ const ProfilePage: React.FC = () => {
   useEffect(() => {
     async function loadProfile() {
       try {
-        const user = await getCurrentUser();
+        const [user, schedule] = await Promise.all([getCurrentUser(), getSchedule()]);
+        setCourses(
+          [...new Map(schedule.map((item) => [item.subject, item.professor]))]
+            .map(([name, professor]) => ({ name, professor }))
+            .sort((a, b) => a.name.localeCompare(b.name))
+        );
         const loadedProfile: Profile = {
           name: user.name,
           major: user.major,
@@ -65,7 +63,6 @@ const ProfilePage: React.FC = () => {
           email: user.email,
           phone: user.phone,
           bio: user.bio,
-          courses: staticCourses,
         };
         setProfile(loadedProfile);
         setEditedProfile(loadedProfile);
@@ -109,7 +106,6 @@ const ProfilePage: React.FC = () => {
         email: updatedUser.email,
         phone: updatedUser.phone,
         bio: updatedUser.bio,
-        courses: staticCourses,
       };
 
       setProfile(savedProfile);
@@ -117,10 +113,7 @@ const ProfilePage: React.FC = () => {
       setUser(updatedUser);
       setIsEditing(false);
     } catch (requestError) {
-      const message = axios.isAxiosError(requestError)
-        ? requestError.response?.data?.message || 'Failed to save profile'
-        : 'Failed to save profile';
-      setError(message);
+      setError(errorMessage(requestError, 'Failed to save profile'));
     } finally {
       setIsSaving(false);
     }
@@ -192,7 +185,7 @@ const ProfilePage: React.FC = () => {
           {/* Profile Header */}
           <div className="card p-8 text-center animate-fade-in-up">
             <div className="relative inline-block mb-6">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
+              { }
               <img
                 src={avatarSrc}
                 alt="Profile"
@@ -203,7 +196,7 @@ const ProfilePage: React.FC = () => {
                   <Camera className="w-5 h-5 text-white" />
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
                     className="hidden"
                     onChange={async (e) => {
                       const file = e.target.files?.[0];
@@ -211,7 +204,7 @@ const ProfilePage: React.FC = () => {
                         try {
                           await handleAvatarUpload(file);
                         } catch (err) {
-                          setError('Failed to upload profile picture');
+                          setError(errorMessage(err, 'Failed to upload profile picture'));
                         }
                       }
                     }}
@@ -235,16 +228,19 @@ const ProfilePage: React.FC = () => {
             <div className="flex items-center justify-center gap-4 mb-4">
               <div className="flex items-center gap-2 text-gray-600">
                 <GraduationCap className="w-4 h-4" />
-                <span>{profile.major}</span>
+                <span>{profile.major || 'Not set'}</span>
               </div>
               <div className="w-1 h-1 bg-gray-400 rounded-full"></div>
               <div className="flex items-center gap-2 text-gray-600">
                 <Calendar className="w-4 h-4" />
-                <span>{profile.year}</span>
+                <span>{profile.year || 'Not set'}</span>
               </div>
             </div>
             
-            <p className="text-gray-600">Student ID: {profile.studentId}</p>
+            <p className="text-gray-600">Student ID: {profile.studentId || 'Not set'}</p>
+            <Link href="/profile/edit" className="mt-3 inline-block text-sm text-blue-600 hover:underline">
+              Edit student ID, address and date of birth
+            </Link>
           </div>
 
           {/* Personal Information */}
@@ -297,7 +293,7 @@ const ProfilePage: React.FC = () => {
                     <Phone className="w-5 h-5 text-green-600" />
                     <div>
                       <p className="text-sm text-gray-600">Phone</p>
-                      <p className="font-medium text-gray-900">{profile.phone}</p>
+                      <p className="font-medium text-gray-900">{profile.phone || 'Not set'}</p>
                     </div>
                   </div>
                 </>
@@ -348,14 +344,14 @@ const ProfilePage: React.FC = () => {
                     <GraduationCap className="w-5 h-5 text-purple-600" />
                     <div>
                       <p className="text-sm text-gray-600">Major</p>
-                      <p className="font-medium text-gray-900">{profile.major}</p>
+                      <p className="font-medium text-gray-900">{profile.major || 'Not set'}</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-3 p-4 bg-gray-50 rounded-lg">
                     <Calendar className="w-5 h-5 text-orange-600" />
                     <div>
                       <p className="text-sm text-gray-600">Year</p>
-                      <p className="font-medium text-gray-900">{profile.year}</p>
+                      <p className="font-medium text-gray-900">{profile.year || 'Not set'}</p>
                     </div>
                   </div>
                 </>
@@ -373,7 +369,7 @@ const ProfilePage: React.FC = () => {
                   rows={3}
                 />
               ) : (
-                <p className="text-gray-700 p-4 bg-gray-50 rounded-lg">{profile.bio}</p>
+                <p className="text-gray-700 p-4 bg-gray-50 rounded-lg">{profile.bio || 'Not set'}</p>
               )}
             </div>
           </div>
@@ -386,21 +382,16 @@ const ProfilePage: React.FC = () => {
             </h3>
             
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {profile.courses.map((course, index) => (
-                <div
-                  key={index}
-                  className="p-4 border border-gray-200 rounded-lg hover-lift cursor-pointer"
-                  style={{ animationDelay: `${index * 100}ms` }}
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm font-medium text-blue-600 bg-blue-50 px-2 py-1 rounded">
-                      {course.code}
-                    </span>
-                  </div>
-                  <h4 className="font-semibold text-gray-900 mb-2">{course.name}</h4>
-                  <button className="text-blue-600 hover:text-blue-700 text-sm font-medium hover:underline">
-                    View Details →
-                  </button>
+              {courses.length === 0 && (
+                <p className="col-span-full text-gray-500">
+                  Courses appear here once you add classes to your{' '}
+                  <Link href="/ClassSchedule" className="text-blue-600 hover:underline">schedule</Link>.
+                </p>
+              )}
+              {courses.map((course) => (
+                <div key={course.name} className="p-4 border border-gray-200 rounded-lg">
+                  <h4 className="font-semibold text-gray-900 mb-1">{course.name}</h4>
+                  <p className="text-sm text-gray-600">{course.professor}</p>
                 </div>
               ))}
             </div>
@@ -413,31 +404,31 @@ const ProfilePage: React.FC = () => {
                 <BookOpen className="w-8 h-8 text-blue-600" />
               </div>
               <h3 className="text-lg font-semibold text-gray-900 mb-2">Courses</h3>
-              <p className="text-3xl font-bold text-blue-600">{profile.courses.length}</p>
+              <p className="text-3xl font-bold text-blue-600">{courses.length}</p>
             </div>
             
             <div className="card p-6 text-center hover-lift">
               <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <Award className="w-8 h-8 text-green-600" />
+                <CheckCircle className="w-8 h-8 text-green-600" />
               </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">GPA</h3>
-              <p className="text-3xl font-bold text-green-600">3.8</p>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">Completed Tasks</h3>
+              <p className="text-3xl font-bold text-green-600">{stats?.counts.completedTasks ?? 0}</p>
             </div>
-            
+
             <div className="card p-6 text-center hover-lift">
               <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <Calendar className="w-8 h-8 text-purple-600" />
+                <Clock className="w-8 h-8 text-purple-600" />
               </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Credits</h3>
-              <p className="text-3xl font-bold text-purple-600">72</p>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">Pending Tasks</h3>
+              <p className="text-3xl font-bold text-purple-600">{stats?.counts.pendingTasks ?? 0}</p>
             </div>
-            
+
             <div className="card p-6 text-center hover-lift">
               <div className="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <User className="w-8 h-8 text-orange-600" />
+                <ClipboardList className="w-8 h-8 text-orange-600" />
               </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Status</h3>
-              <p className="text-3xl font-bold text-orange-600">Active</p>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">Upcoming Exams</h3>
+              <p className="text-3xl font-bold text-orange-600">{stats?.counts.upcomingExams ?? 0}</p>
             </div>
           </div>
           </>

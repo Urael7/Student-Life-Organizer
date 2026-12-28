@@ -4,7 +4,7 @@ import Sidebar from '../../components/Sidebar'
 import { useEffect, useState } from 'react'
 import { User, Mail, Phone, MapPin, GraduationCap, Calendar, Save, X, Camera, ArrowLeft } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { getCurrentUser, updateProfile } from '@/lib/api'
+import { errorMessage, getCurrentUser, updateProfile } from '@/lib/api'
 import { useUser } from '../../components/UserProvider'
 import axios from 'axios'
 
@@ -43,7 +43,7 @@ const emptyProfileData: ProfileData = {
 
 export default function ProfileEditPage() {
   const router = useRouter();
-  const { avatarSrc } = useUser();
+  const { avatarSrc, setUser } = useUser();
   const [isEditing, setIsEditing] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
@@ -99,7 +99,7 @@ export default function ProfileEditPage() {
     setError('')
 
     try {
-      await updateProfile({
+      const updated = await updateProfile({
         name: `${profileData.firstName} ${profileData.lastName}`.trim(),
         email: profileData.email,
         phone: profileData.phone,
@@ -111,15 +111,13 @@ export default function ProfileEditPage() {
         dateOfBirth: profileData.dateOfBirth,
       })
 
+      setUser(updated)
       setOriginalProfileData(profileData)
       setIsSaving(false)
       setIsEditing(false)
       router.push('/profile')
     } catch (requestError) {
-      const message = axios.isAxiosError(requestError)
-        ? requestError.response?.data?.message || 'Failed to save profile'
-        : 'Failed to save profile'
-      setError(message)
+      setError(errorMessage(requestError, 'Failed to save profile'))
       setIsSaving(false)
     }
   }
@@ -161,7 +159,7 @@ export default function ProfileEditPage() {
                   onClick={handleProfileClick}
                   className="w-12 h-12 rounded-full overflow-hidden shadow-lg hover:scale-110 transition-transform duration-200 cursor-pointer"
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  { }
                   <img
                     src={avatarSrc}
                     alt="Profile"
@@ -182,7 +180,7 @@ export default function ProfileEditPage() {
           {/* Profile Picture Section */}
           <div className="card p-8 text-center animate-fade-in-up">
             <div className="relative inline-block mb-6">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
+              { }
               <img
                 src={avatarSrc}
                 alt="Profile"

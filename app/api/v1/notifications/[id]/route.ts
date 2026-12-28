@@ -1,82 +1,27 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { connectDB } from '@/lib/db';
-import { seedDatabase } from '@/lib/seed';
+import { NextResponse } from 'next/server';
 import { Notification } from '@/lib/models/Notification';
-import { requireAuth, isAuthError } from '@/lib/auth';
+import { authedRoute, HttpError, readJson, requireObjectId } from '@/lib/server/http';
+import { notificationUpdateSchema } from '@/lib/validation';
 
-export async function GET(
-  request: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
-  await connectDB();
-  await seedDatabase();
+type Params = { id: string };
 
-  const auth = await requireAuth(request);
-  if (isAuthError(auth)) return auth;
+export const PATCH = authedRoute<Params>(async (request, user, { id }) => {
+  const { read } = await readJson(request, notificationUpdateSchema);
+  const item = await Notification.findOneAndUpdate(
+    { _id: requireObjectId(id, 'Notification'), user: user.id },
+    { read },
+    { returnDocument: 'after' }
+  );
+  if (!item) throw new HttpError(404, 'Notification not found');
+  return NextResponse.json(item);
+});
 
-  const { id } = await context.params;
-
-  try {
-    const item = await Notification.findOne({ _id: id, user: auth.id });
-    if (!item) {
-      return NextResponse.json({ message: 'Item not found' }, { status: 404 });
-    }
-    return NextResponse.json(item);
-  } catch (error) {
-    console.error('Notification GET by id error:', error);
-    return NextResponse.json({ message: 'Internal server error' }, { status: 500 });
-  }
-}
-
-export async function PATCH(
-  request: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
-  await connectDB();
-  await seedDatabase();
-
-  const auth = await requireAuth(request);
-  if (isAuthError(auth)) return auth;
-
-  const { id } = await context.params;
-
-  try {
-    const body = await request.json();
-    const item = await Notification.findOneAndUpdate(
-      { _id: id, user: auth.id },
-      body,
-      { new: true }
-    );
-    if (!item) {
-      return NextResponse.json({ message: 'Item not found' }, { status: 404 });
-    }
-    return NextResponse.json(item);
-  } catch (error) {
-    console.error('Notification PATCH error:', error);
-    return NextResponse.json({ message: 'Internal server error' }, { status: 500 });
-  }
-}
-
-export async function DELETE(
-  request: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
-  await connectDB();
-  await seedDatabase();
-
-  const auth = await requireAuth(request);
-  if (isAuthError(auth)) return auth;
-
-  const { id } = await context.params;
-
-  try {
-    const item = await Notification.findOneAndDelete({ _id: id, user: auth.id });
-    if (!item) {
-      return NextResponse.json({ message: 'Item not found' }, { status: 404 });
-    }
-    return new NextResponse(null, { status: 204 });
-  } catch (error) {
-    console.error('Notification DELETE error:', error);
-    return NextResponse.json({ message: 'Internal server error' }, { status: 500 });
-  }
-}
+/** Hides the notification. The record stays so the reminder is not created again. */
+export const DELETE = authedRoute<Params>(async (_request, user, { id }) => {
+  const item = await Notification.findOneAndUpdate(
+    { _id: requireObjectId(id, 'Notification'), user: user.id },
+    { dismissed: true, read: true }
+  );
+  if (!item) throw new HttpError(404, 'Notification not found');
+  return new NextResponse(null, { status: 204 });
+});

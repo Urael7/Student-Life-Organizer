@@ -1,38 +1,18 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { connectDB } from '@/lib/db';
-import { seedDatabase } from '@/lib/seed';
+import { NextResponse } from 'next/server';
 import { Notification } from '@/lib/models/Notification';
-import { requireAuth, isAuthError } from '@/lib/auth';
+import { authedRoute, requestToday } from '@/lib/server/http';
+import { syncReminders } from '@/lib/server/reminders';
 
-export async function GET(request: NextRequest) {
-  await connectDB();
-  await seedDatabase();
+export const GET = authedRoute(async (request, user) => {
+  await syncReminders(user.id, requestToday(request));
+  const items = await Notification.find({ user: user.id, dismissed: { $ne: true } }).sort({
+    createdAt: -1,
+  });
+  return NextResponse.json(items);
+});
 
-  const auth = await requireAuth(request);
-  if (isAuthError(auth)) return auth;
-
-  try {
-    const items = await Notification.find({ user: auth.id }).sort({ createdAt: -1 });
-    return NextResponse.json(items);
-  } catch (error) {
-    console.error('Notifications GET error:', error);
-    return NextResponse.json({ message: 'Internal server error' }, { status: 500 });
-  }
-}
-
-export async function POST(request: NextRequest) {
-  await connectDB();
-  await seedDatabase();
-
-  const auth = await requireAuth(request);
-  if (isAuthError(auth)) return auth;
-
-  try {
-    const body = await request.json();
-    const item = await Notification.create({ ...body, user: auth.id });
-    return NextResponse.json(item, { status: 201 });
-  } catch (error) {
-    console.error('Notifications POST error:', error);
-    return NextResponse.json({ message: 'Internal server error' }, { status: 500 });
-  }
-}
+/** Marks every notification as read. */
+export const PATCH = authedRoute(async (_request, user) => {
+  await Notification.updateMany({ user: user.id, read: false }, { read: true });
+  return new NextResponse(null, { status: 204 });
+});

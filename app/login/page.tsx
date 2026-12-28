@@ -3,8 +3,8 @@
 import Link from 'next/link';
 import { FormEvent, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import axios from 'axios';
-import { api, UserProfile } from '@/lib/api';
+import { api, errorMessage, UserProfile } from '@/lib/api';
+import { DEMO_EMAIL, DEMO_MODE, DEMO_PASSWORD } from '@/lib/config';
 import { useUser } from '../components/UserProvider';
 
 export default function LoginPage() {
@@ -12,12 +12,13 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [emailInput, setEmailInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
+  const [remember, setRemember] = useState(false);
   const router = useRouter();
   const { setUser } = useUser();
 
   const handleUseDemo = () => {
-    setEmailInput('student@example.com');
-    setPasswordInput('Password123!');
+    setEmailInput(DEMO_EMAIL);
+    setPasswordInput(DEMO_PASSWORD);
   };
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
@@ -26,25 +27,15 @@ export default function LoginPage() {
     setError('');
     
     try {
-      const response = await api.post<{ user: UserProfile; token: string }>('/auth/login', {
+      const { data } = await api.post<{ user: UserProfile }>('/auth/login', {
         email: emailInput.trim(),
         password: passwordInput,
+        remember,
       });
-
-      if (response.data.token) {
-        window.sessionStorage.setItem('authToken', response.data.token);
-      }
-
-      if (response.data.user) {
-        setUser(response.data.user);
-      }
-
+      setUser(data.user);
       router.replace('/dashboard');
     } catch (requestError) {
-      const message = axios.isAxiosError(requestError)
-        ? requestError.response?.data?.message || 'Login failed'
-        : 'Login failed';
-      setError(message);
+      setError(errorMessage(requestError, 'Login failed'));
       setIsLoading(false);
     }
   };
@@ -54,16 +45,6 @@ export default function LoginPage() {
       <div className="bg-white p-8 rounded-lg shadow-md w-full max-w-md">
         <h1 className="text-2xl font-bold mb-6 text-center">Login Page</h1>
         
-        <button className="w-full bg-white border border-gray-300 text-gray-700 py-2 rounded-md mb-2 flex items-center justify-center">
-          <span className="mr-2">G</span> Login with Google
-        </button>
-        
-        <button className="w-full bg-white border border-gray-300 text-gray-700 py-2 rounded-md mb-4 flex items-center justify-center">
-          <span className="mr-2">f</span> Login with Facebook
-        </button>
-        
-        <div className="text-center text-gray-500 mb-4">or</div>
-
         {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
         
         <form onSubmit={handleSubmit}>
@@ -87,22 +68,30 @@ export default function LoginPage() {
             required
           />
 
-          <div className="mb-4">
-            <button
-              type="button"
-              onClick={handleUseDemo}
-              className="text-xs text-purple-600 hover:text-purple-800 underline font-medium"
-            >
-              Fill Demo Student Credentials (student@example.com)
-            </button>
-          </div>
+          {DEMO_MODE && (
+            <div className="mb-4">
+              <button
+                type="button"
+                onClick={handleUseDemo}
+                className="text-xs text-purple-600 hover:text-purple-800 underline font-medium"
+              >
+                Fill Demo Student Credentials ({DEMO_EMAIL})
+              </button>
+            </div>
+          )}
           
           <div className="flex items-center justify-between mb-4">
             <label className="flex items-center text-purple-600">
-              <input type="checkbox" name="remember" className="mr-2" />
+              <input
+                type="checkbox"
+                name="remember"
+                checked={remember}
+                onChange={(e) => setRemember(e.target.checked)}
+                className="mr-2"
+              />
               Remember Me
             </label>
-            <a href="#" className="text-purple-600">Forgot Password?</a>
+            <Link href="/forgot-password" className="text-purple-600">Forgot Password?</Link>
           </div>
           
           <p className="text-center mb-4">

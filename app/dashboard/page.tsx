@@ -2,21 +2,16 @@
 
 import Link from 'next/link'
 import Sidebar from '../components/Sidebar'
-import { Plus, Clock, BookOpen, Calendar, CheckCircle, TrendingUp, Users, Award } from 'lucide-react'
+import { Plus, Clock, BookOpen, Calendar, CheckCircle, ClipboardList, Wallet } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useUser } from '../components/UserProvider'
 import { useAppData } from '../components/AppDataProvider'
-import { useEffect } from 'react'
 import { Assignment } from '@/lib/api'
 
 export default function DashboardPage() {
   const router = useRouter();
   const { firstName, avatarSrc } = useUser()
-  const { stats, refreshStats } = useAppData()
-
-  useEffect(() => {
-    refreshStats()
-  }, [refreshStats])
+  const { stats } = useAppData()
 
   const handleProfileClick = () => {
     router.push('/profile');
@@ -42,7 +37,7 @@ export default function DashboardPage() {
                   onClick={handleProfileClick}
                   className="w-12 h-12 rounded-full overflow-hidden shadow-lg hover:scale-110 transition-transform duration-200 cursor-pointer"
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  { }
                   <img
                     src={avatarSrc}
                     alt="Profile"
@@ -77,17 +72,17 @@ export default function DashboardPage() {
               <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <Clock className="w-8 h-8 text-purple-600" />
               </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Study Hours</h3>
-              <p className="text-3xl font-bold text-purple-600">{stats?.counts?.studyHours ?? 0}</p>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">Class Hours / Week</h3>
+              <p className="text-3xl font-bold text-purple-600">{stats?.counts?.weeklyClassHours ?? 0}</p>
             </div>
             
-            {/* <div className="card p-6 text-center hover-lift">
+            <div className="card p-6 text-center hover-lift">
               <div className="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <TrendingUp className="w-8 h-8 text-orange-600" />
+                <ClipboardList className="w-8 h-8 text-orange-600" />
               </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">GPA</h3>
-              <p className="text-3xl font-bold text-orange-600">3.8</p>
-            </div> */}
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">Upcoming Exams</h3>
+              <p className="text-3xl font-bold text-orange-600">{stats?.counts?.upcomingExams ?? 0}</p>
+            </div>
           </div>
 
           {/* Quick Actions */}
@@ -110,7 +105,7 @@ export default function DashboardPage() {
             
             <Link href="/BudgetTracker" className="card p-6 text-center hover-lift cursor-pointer">
               <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <Users className="w-8 h-8 text-purple-600" />
+                <Wallet className="w-8 h-8 text-purple-600" />
               </div>
               <h3 className="text-lg font-semibold text-gray-900 mb-2">Budget Overview</h3>
               <p className="text-gray-600">Track your expenses</p>
@@ -139,40 +134,9 @@ export default function DashboardPage() {
                   </div>
                 ))
               ) : (
-                <>
-                  <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-lg">
-                    <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
-                      <CheckCircle className="w-5 h-5 text-green-600" />
-                    </div>
-                    <div className="flex-1">
-                      <p className="font-medium text-gray-900">Assignment submitted</p>
-                      <p className="text-sm text-gray-600">Mathematics - Calculus II</p>
-                    </div>
-                    <span className="text-sm text-gray-500">2 hours ago</span>
-                  </div>
-                  
-                  <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-lg">
-                    <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
-                      <BookOpen className="w-5 h-5 text-blue-600" />
-                    </div>
-                    <div className="flex-1">
-                      <p className="font-medium text-gray-900">New course material</p>
-                      <p className="text-sm text-gray-600">Physics - Mechanics</p>
-                    </div>
-                    <span className="text-sm text-gray-500">1 day ago</span>
-                  </div>
-                  
-                  <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-lg">
-                    <div className="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center">
-                      <Award className="w-5 h-5 text-purple-600" />
-                    </div>
-                    <div className="flex-1">
-                      <p className="font-medium text-gray-900">Grade posted</p>
-                      <p className="text-sm text-gray-600">Computer Architecture - A+</p>
-                    </div>
-                    <span className="text-sm text-gray-500">3 days ago</span>
-                  </div>
-                </>
+                <p className="text-gray-500">
+                  Nothing here yet. Add your first assignment to get started.
+                </p>
               )}
             </div>
           </div>

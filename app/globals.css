@@ -176,3 +176,11 @@
 .animate-pulse-slow {
   animation: pulse 2s infinite;
 }
+
+/* Keeps page titles and avatars clear of the fixed menu and theme buttons. */
+@media (max-width: 1439px) {
+  .page-header > div {
+    padding-left: 4.5rem;
+    padding-right: 4.5rem;
+  }
+}
