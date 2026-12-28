@@ -5,9 +5,13 @@ export interface INotification extends Document {
   title: string;
   message: string;
   type: 'info' | 'success' | 'warning' | 'error';
-  timestamp: string;
   read: boolean;
   category: string;
+  /** Set on automatic reminders; see lib/server/reminders.ts. */
+  key?: string;
+  dismissed: boolean;
+  createdAt?: Date;
+  updatedAt?: Date;
 }
 
 const notificationSchema = new Schema<INotification>(
@@ -16,11 +20,17 @@ const notificationSchema = new Schema<INotification>(
     title: { type: String, required: true, trim: true },
     message: { type: String, required: true },
     type: { type: String, enum: ['info', 'success', 'warning', 'error'], default: 'info' },
-    timestamp: { type: String, default: '' },
     read: { type: Boolean, default: false },
     category: { type: String, default: 'General' },
+    key: { type: String },
+    dismissed: { type: Boolean, default: false },
   },
   { timestamps: true }
+);
+
+notificationSchema.index(
+  { user: 1, key: 1 },
+  { unique: true, partialFilterExpression: { key: { $type: 'string' } } }
 );
 
 export const Notification: Model<INotification> =

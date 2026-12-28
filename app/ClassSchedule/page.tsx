@@ -1,12 +1,15 @@
 'use client'
 
 import Sidebar from '../components/Sidebar'
-import { ChevronLeft, ChevronRight, Calendar, Clock, MapPin, User, BookOpen, X } from 'lucide-react'
+import { Calendar, Clock, MapPin, User, BookOpen, Trash2, X } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState, useEffect } from 'react'
-import { getSchedule, createScheduleItem, deleteScheduleItem, ScheduleItem } from '@/lib/api'
+import { getSchedule, createScheduleItem, deleteScheduleItem, errorMessage, ScheduleItem } from '@/lib/api'
+import { formatClock, parseClassTime } from '@/lib/classTime'
 import { useUser } from '../components/UserProvider'
 import { useAppData } from '../components/AppDataProvider'
+
+const WEEK_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
 export default function ClassSchedulePage() {
   const router = useRouter();
@@ -16,10 +19,12 @@ export default function ClassSchedulePage() {
   const [scheduleItems, setScheduleItems] = useState<ScheduleItem[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState('')
+  const [formError, setFormError] = useState('');
   const [showPopup, setShowPopup] = useState(false);
   const [newClass, setNewClass] = useState({
     subject: '',
-    time: '',
+    start: '',
+    end: '',
     room: '',
     professor: '',
     day: 'Monday',
@@ -30,7 +35,7 @@ export default function ClassSchedulePage() {
       const data = await getSchedule();
       setScheduleItems(data);
     } catch (err) {
-      setError('Failed to load schedule items');
+      setError(errorMessage(err, 'Failed to load schedule items'));
     } finally {
       setIsLoading(false);
     }
@@ -50,9 +55,11 @@ export default function ClassSchedulePage() {
 
   const handleClosePopup = () => {
     setShowPopup(false);
+    setFormError('');
     setNewClass({
       subject: '',
-      time: '',
+      start: '',
+      end: '',
       room: '',
       professor: '',
       day: 'Monday',
@@ -61,7 +68,10 @@ export default function ClassSchedulePage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newClass.subject || !newClass.time || !newClass.room || !newClass.professor) return;
+    if (newClass.end <= newClass.start) {
+      setFormError('The class must end after it starts');
+      return;
+    }
 
     const colors = [
       'bg-blue-200 border-blue-500',
@@ -76,7 +86,7 @@ export default function ClassSchedulePage() {
     try {
       const created = await createScheduleItem({
         subject: newClass.subject,
-        time: newClass.time,
+        time: `${formatClock(newClass.start)} - ${formatClock(newClass.end)}`,
         room: newClass.room,
         professor: newClass.professor,
         day: newClass.day,
@@ -87,27 +97,42 @@ export default function ClassSchedulePage() {
       handleClosePopup();
       refreshStats();
     } catch (err) {
-      setError('Failed to add schedule item');
+      setFormError(errorMessage(err, 'Failed to add class'));
     }
   };
 
-  const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']
-  const times = [
-    '8:00 AM',
-    '9:00 AM',
-    '10:00 AM',
-    '11:00 AM',
-    '12:00 PM',
-    '1:00 PM',
-    '2:00 PM',
-    '3:00 PM',
-    '4:00 PM',
-    '5:00 PM',
-  ]
+  const handleDelete = async (item: ScheduleItem) => {
+    if (!window.confirm(`Delete ${item.subject} on ${item.day}?`)) return;
+    try {
+      await deleteScheduleItem(item._id);
+      setScheduleItems(prev => prev.filter(s => s._id !== item._id));
+      refreshStats();
+    } catch (err) {
+      setError(errorMessage(err, 'Failed to delete class'));
+    }
+  };
 
-  const getScheduleForDayAndTime = (day: string, time: string) => {
-    return scheduleItems.find(s => s.day === day && s.time.toLowerCase().includes(time.toLowerCase()))
+  const startHour = (item: ScheduleItem) => {
+    const parsed = parseClassTime(item.time)
+    return parsed ? Math.floor(parsed.start / 60) : null
   }
+
+  // Weekend columns appear only when there are weekend classes.
+  const days = WEEK_DAYS.filter(
+    (day, index) => index < 5 || scheduleItems.some(item => item.day === day)
+  )
+
+  // 8 AM to 5 PM, stretched to fit any earlier or later class. `null` is the row
+  // for classes whose time could not be read.
+  const hours = scheduleItems.map(startHour)
+  const knownHours = hours.filter(hour => hour !== null)
+  const firstHour = Math.min(8, ...knownHours)
+  const lastHour = Math.max(17, ...knownHours)
+  const rows: (number | null)[] = Array.from({ length: lastHour - firstHour + 1 }, (_, i) => firstHour + i)
+  if (hours.includes(null)) rows.push(null)
+
+  const byStartTime = (a: ScheduleItem, b: ScheduleItem) =>
+    (parseClassTime(a.time)?.start ?? Infinity) - (parseClassTime(b.time)?.start ?? Infinity)
 
   const getTodayName = () => {
     const daysOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -115,17 +140,13 @@ export default function ClassSchedulePage() {
   };
 
   const todayName = getTodayName();
-  // Filter for today's classes (fallback to Monday if it's weekend and no items exist for today)
-  let todayClasses = scheduleItems.filter(s => s.day.toLowerCase() === todayName.toLowerCase());
-  if (todayClasses.length === 0 && (todayName === 'Saturday' || todayName === 'Sunday')) {
-    todayClasses = scheduleItems.filter(s => s.day === 'Monday');
-  }
+  const todayClasses = scheduleItems.filter(s => s.day === todayName).sort(byStartTime);
 
   return (
     <div className="min-h-screen bg-gray-50 flex">
       <Sidebar />
       
-      <div className="flex-1">
+      <div className="flex-1 min-w-0">
         {/* Header */}
         <header className="page-header">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -137,7 +158,7 @@ export default function ClassSchedulePage() {
               <div className="flex items-center space-x-4">
                 <button
                   onClick={handleProfileClick}
-                  className="w-12 h-12 rounded-full overflow-hidden shadow-lg hover:scale-110 transition-transform duration-200 cursor-pointer"
+                  className="hidden sm:block flex-shrink-0 w-12 h-12 rounded-full overflow-hidden shadow-lg hover:scale-110 transition-transform duration-200 cursor-pointer"
                 >
                   <img
                     src={avatarSrc}
@@ -150,28 +171,15 @@ export default function ClassSchedulePage() {
           </div>
         </header>
 
-        <main className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
+        <main className="max-w-7xl mx-auto py-6 sm:py-8 px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
           {error && <div className="card p-4 text-sm text-red-600">{error}</div>}
-
-          {/* Week Navigation */}
-          <div className="card p-6 animate-slide-in-left">
-            <div className="flex items-center justify-between">
-              <button className="p-2 rounded-lg hover:bg-gray-100 transition-colors duration-200">
-                <ChevronLeft className="w-6 h-6 text-gray-600" />
-              </button>
-              <h2 className="text-xl font-bold text-gray-900">Weekly Classes Grid</h2>
-              <button className="p-2 rounded-lg hover:bg-gray-100 transition-colors duration-200">
-                <ChevronRight className="w-6 h-6 text-gray-600" />
-              </button>
-            </div>
-          </div>
 
           {/* Schedule Grid */}
           {isLoading ? (
-            <div className="card p-8 text-center text-gray-600">Loading schedule...</div>
+            <div className="card p-5 sm:p-8 text-center text-gray-600">Loading schedule...</div>
           ) : (
-            <div className="card p-8 animate-fade-in-up">
-              <div className="overflow-x-auto">
+            <div className="card p-5 sm:p-8 animate-fade-in-up">
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full">
                   <thead>
                     <tr>
@@ -184,36 +192,48 @@ export default function ClassSchedulePage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {times.map((time) => (
-                      <tr key={time} className="border-t border-gray-200">
-                        <td className="p-4 text-sm font-medium text-gray-600">
-                          {time}
+                    {rows.map((hour) => (
+                      <tr key={hour ?? 'other'} className="border-t border-gray-200">
+                        <td className="p-4 text-sm font-medium text-gray-600 whitespace-nowrap">
+                          {hour === null ? 'Other' : formatClock(`${hour}:00`)}
                         </td>
                         {days.map((day) => {
-                          const classInfo = getScheduleForDayAndTime(day, time)
+                          const classes = scheduleItems
+                            .filter(item => item.day === day && startHour(item) === hour)
+                            .sort(byStartTime)
                           return (
-                            <td key={`${day}-${time}`} className="p-2">
-                              {classInfo ? (
-                                <div className={`p-3 rounded-lg border-2 ${classInfo.color} hover-lift cursor-pointer`}>
-                                  <h3 className="font-semibold text-gray-900 text-sm mb-1 truncate">
-                                    {classInfo.subject}
-                                  </h3>
+                            <td key={day} className="p-2 space-y-2 align-top">
+                              {classes.map((classInfo) => (
+                                <div key={classInfo._id} className={`p-3 rounded-lg border-2 ${classInfo.color}`}>
+                                  <div className="flex items-start justify-between gap-2">
+                                    <h3 className="font-semibold text-gray-900 text-sm mb-1 break-words">
+                                      {classInfo.subject}
+                                    </h3>
+                                    <button
+                                      onClick={() => handleDelete(classInfo)}
+                                      className="flex-shrink-0 text-gray-600 hover:text-red-600"
+                                      title={`Delete ${classInfo.subject}`}
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </button>
+                                  </div>
                                   <div className="space-y-1 text-xs text-gray-700">
                                     <div className="flex items-center gap-1">
                                       <Clock className="w-3 h-3 flex-shrink-0" />
-                                      <span className="truncate">{classInfo.time}</span>
+                                      <span>{classInfo.time}</span>
                                     </div>
                                     <div className="flex items-center gap-1">
                                       <MapPin className="w-3 h-3 flex-shrink-0" />
-                                      <span className="truncate">Room {classInfo.room}</span>
+                                      <span>Room {classInfo.room}</span>
                                     </div>
                                     <div className="flex items-center gap-1">
                                       <User className="w-3 h-3 flex-shrink-0" />
-                                      <span className="truncate">{classInfo.professor}</span>
+                                      <span>{classInfo.professor}</span>
                                     </div>
                                   </div>
                                 </div>
-                              ) : (
+                              ))}
+                              {classes.length === 0 && (
                                 <div className="p-3 text-gray-400 text-center">
                                   <span className="text-xs">Free</span>
                                 </div>
@@ -226,15 +246,49 @@ export default function ClassSchedulePage() {
                   </tbody>
                 </table>
               </div>
+
+              {/* A seven-column table does not fit a phone, so list the days instead */}
+              <div className="space-y-6 md:hidden">
+                {days.map((day) => {
+                  const classes = scheduleItems.filter(item => item.day === day).sort(byStartTime)
+                  return (
+                    <section key={day}>
+                      <h2 className="mb-2 font-semibold text-gray-900">
+                        {day}
+                        {day === todayName && <span className="ml-2 text-sm text-blue-600">Today</span>}
+                      </h2>
+                      {classes.length === 0 && <p className="text-sm text-gray-500">No classes</p>}
+                      <div className="space-y-2">
+                        {classes.map((classInfo) => (
+                          <div key={classInfo._id} className={`flex items-start justify-between gap-3 p-3 rounded-lg border-2 ${classInfo.color}`}>
+                            <div className="min-w-0">
+                              <h3 className="font-semibold text-gray-900 break-words">{classInfo.subject}</h3>
+                              <p className="text-sm text-gray-700">{classInfo.time}</p>
+                              <p className="text-sm text-gray-700">Room {classInfo.room} · {classInfo.professor}</p>
+                            </div>
+                            <button
+                              onClick={() => handleDelete(classInfo)}
+                              className="flex-shrink-0 text-gray-600 hover:text-red-600"
+                              title={`Delete ${classInfo.subject}`}
+                            >
+                              <Trash2 className="w-5 h-5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  )
+                })}
+              </div>
             </div>
           )}
 
           {/* Today's Classes */}
           {!isLoading && (
-            <div className="card p-8 animate-slide-in-left">
+            <div className="card hidden md:block p-5 sm:p-8 animate-slide-in-left">
               <h2 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
                 <Calendar className="w-6 h-6 text-blue-600" />
-                {todayName === 'Saturday' || todayName === 'Sunday' ? "Classes (Monday Fallback)" : "Today's Classes"}
+                Today&#39;s Classes
               </h2>
               
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -275,10 +329,10 @@ export default function ClassSchedulePage() {
           )}
 
           {/* Quick Actions */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-fade-in-up">
+          <div className="stat-grid md:grid-cols-3 animate-fade-in-up">
             <div
               onClick={handleAddClass}
-              className="card p-6 text-center hover-lift cursor-pointer"
+              className="card p-5 sm:p-6 text-center hover-lift cursor-pointer"
             >
               <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <Calendar className="w-8 h-8 text-blue-600" />
@@ -288,7 +342,7 @@ export default function ClassSchedulePage() {
             </div>
             
             <div
-              className="card p-6 text-center hover-lift cursor-pointer"
+              className="card p-5 sm:p-6 text-center hover-lift cursor-pointer"
               onClick={() => { router.push('/resources'); }}
             >
               <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -299,7 +353,7 @@ export default function ClassSchedulePage() {
             </div>
 
             <div
-              className="card p-6 text-center hover-lift cursor-pointer"
+              className="card p-5 sm:p-6 text-center hover-lift cursor-pointer"
               onClick={() => { router.push('/dashboard'); }}
             >
               <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -314,16 +368,17 @@ export default function ClassSchedulePage() {
 
       {/* Add Class Popup */}
       {showPopup && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 animate-fade-in-up">
-          <div className="bg-white rounded-xl shadow-lg p-8 w-full max-w-md relative">
+        <div className="modal-overlay">
+          <div className="modal-panel">
             <button
               onClick={handleClosePopup}
               className="absolute top-3 right-3 text-gray-500 hover:text-gray-700"
-            >
+             aria-label="Close">
               <X className="w-6 h-6" />
             </button>
             <h2 className="text-2xl font-bold text-gray-900 mb-6">Add New Class</h2>
             <form onSubmit={handleSubmit} className="space-y-4">
+              {formError && <p className="text-sm text-red-600">{formError}</p>}
               <input
                 type="text"
                 placeholder="Subject Name"
@@ -332,14 +387,28 @@ export default function ClassSchedulePage() {
                 className="w-full border rounded-lg p-3 text-black placeholder-gray-400 input-field"
                 required
               />
-              <input
-                type="text"
-                placeholder="Time (e.g. 2:00 PM - 3:00 PM)"
-                value={newClass.time}
-                onChange={(e) => setNewClass({ ...newClass, time: e.target.value })}
-                className="w-full border rounded-lg p-3 text-black placeholder-gray-400 input-field"
-                required
-              />
+              <div className="grid grid-cols-2 gap-4">
+                <label className="text-sm text-gray-700">
+                  Starts
+                  <input
+                    type="time"
+                    value={newClass.start}
+                    onChange={(e) => setNewClass({ ...newClass, start: e.target.value })}
+                    className="w-full border rounded-lg p-3 text-black input-field"
+                    required
+                  />
+                </label>
+                <label className="text-sm text-gray-700">
+                  Ends
+                  <input
+                    type="time"
+                    value={newClass.end}
+                    onChange={(e) => setNewClass({ ...newClass, end: e.target.value })}
+                    className="w-full border rounded-lg p-3 text-black input-field"
+                    required
+                  />
+                </label>
+              </div>
               <input
                 type="text"
                 placeholder="Room"
@@ -362,11 +431,7 @@ export default function ClassSchedulePage() {
                 className="w-full border rounded-lg p-3 text-black placeholder-gray-400 bg-white input-field"
                 required
               >
-                <option value="Monday">Monday</option>
-                <option value="Tuesday">Tuesday</option>
-                <option value="Wednesday">Wednesday</option>
-                <option value="Thursday">Thursday</option>
-                <option value="Friday">Friday</option>
+                {WEEK_DAYS.map(day => <option key={day}>{day}</option>)}
               </select>
               <button
                 type="submit"

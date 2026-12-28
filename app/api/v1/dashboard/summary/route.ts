@@ -1,77 +1,50 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { connectDB } from '@/lib/db';
-import { seedDatabase } from '@/lib/seed';
+import { NextResponse } from 'next/server';
+import { weeklyClassHours } from '@/lib/classTime';
+import { sumOf } from '@/lib/finance';
 import { Assignment } from '@/lib/models/Assignment';
 import { Exam } from '@/lib/models/Exam';
 import { Notification } from '@/lib/models/Notification';
 import { Resource } from '@/lib/models/Resource';
 import { Schedule } from '@/lib/models/Schedule';
 import { Transaction } from '@/lib/models/Transaction';
-import { Budget } from '@/lib/models/Budget';
-import { requireAuth, isAuthError } from '@/lib/auth';
+import { authedRoute, requestToday } from '@/lib/server/http';
+import { syncReminders } from '@/lib/server/reminders';
+import { serializeAssignment, serializeExam } from '@/lib/server/serializers';
 
-// GET /api/v1/dashboard/summary
-export async function GET(request: NextRequest) {
-  await connectDB();
-  await seedDatabase();
+export const GET = authedRoute(async (request, { id: user }) => {
+  const today = requestToday(request);
+  await syncReminders(user, today);
 
-  const auth = await requireAuth(request);
-  if (isAuthError(auth)) return auth;
+  const [assignments, exams, notifications, resources, transactions, schedule] =
+    await Promise.all([
+      Assignment.find({ user }).sort({ updatedAt: -1 }),
+      Exam.find({ user }),
+      Notification.find({ user, dismissed: { $ne: true } }).sort({ createdAt: -1 }),
+      Resource.countDocuments({ user }),
+      Transaction.find({ user }),
+      Schedule.find({ user }),
+    ]);
 
-  try {
-    const [assignments, exams, notifications, resources, transactions, budgets, schedule] =
-      await Promise.all([
-        Assignment.find({ user: auth.id }),
-        Exam.find({ user: auth.id }),
-        Notification.find({ user: auth.id }),
-        Resource.find({ user: auth.id }),
-        Transaction.find({ user: auth.id }),
-        Budget.find({ user: auth.id }),
-        Schedule.find({ user: auth.id }),
-      ]);
+  const completedTasks = assignments.filter((assignment) => assignment.completed).length;
+  const income = sumOf(transactions, 'income');
+  const expense = sumOf(transactions, 'expense');
 
-    const budget =
-      budgets.sort(
-        (a, b) =>
-          new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime()
-      )[0] || null;
-
-    const income = transactions
-      .filter((item) => item.type === 'income')
-      .reduce((sum, item) => sum + Number(item.amount || 0), 0);
-    const expense = transactions
-      .filter((item) => item.type === 'expense')
-      .reduce((sum, item) => sum + Number(item.amount || 0), 0);
-
-    const completedTasks = assignments.filter((a) => a.completed).length;
-    const pendingTasks = assignments.filter((a) => !a.completed).length;
-    const activeCourses = new Set(schedule.map((s) => s.subject)).size;
-    const studyHours = schedule.length * 3 + completedTasks * 2;
-
-    return NextResponse.json({
-      counts: {
-        assignments: assignments.length,
-        completedTasks,
-        pendingTasks,
-        activeCourses,
-        studyHours,
-        upcomingExams: exams.filter((exam) => exam.status === 'Upcoming').length,
-        notifications: notifications.length,
-        unreadNotifications: notifications.filter((notification) => !notification.read).length,
-        resources: resources.length,
-        transactions: transactions.length,
-      },
-      finance: {
-        income,
-        expense,
-        net: income - expense,
-        budget,
-      },
-      recentAssignments: assignments.slice(0, 3),
-      recentNotifications: notifications.slice(0, 3),
-    });
-  } catch (error) {
-    console.error('Dashboard summary error:', error);
-    return NextResponse.json({ message: 'Internal server error' }, { status: 500 });
-  }
-}
+  return NextResponse.json({
+    counts: {
+      assignments: assignments.length,
+      completedTasks,
+      pendingTasks: assignments.length - completedTasks,
+      activeCourses: new Set(schedule.map((item) => item.subject)).size,
+      weeklyClassHours: weeklyClassHours(schedule),
+      upcomingExams: exams.filter((exam) => serializeExam(exam, today).status === 'Upcoming')
+        .length,
+      notifications: notifications.length,
+      unreadNotifications: notifications.filter((notification) => !notification.read).length,
+      resources,
+      transactions: transactions.length,
+    },
+    finance: { income, expense, net: income - expense },
+    recentAssignments: assignments.slice(0, 3).map((item) => serializeAssignment(item, today)),
+    recentNotifications: notifications.slice(0, 3),
+  });
+});

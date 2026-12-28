@@ -12,7 +12,6 @@ interface MongooseCache {
 }
 
 declare global {
-  // eslint-disable-next-line no-var
   var mongooseCache: MongooseCache | undefined;
 }
 
@@ -31,6 +30,8 @@ export async function connectDB(): Promise<typeof mongoose> {
     mongoose.set('strictQuery', true);
     cached.promise = mongoose.connect(MONGODB_URI, {
       serverSelectionTimeoutMS: 5000,
+      // Overrides the database named in the URI, for a cluster shared between apps.
+      dbName: process.env.MONGODB_DB || undefined,
     }).catch((err) => {
       cached.promise = null;
       throw err;

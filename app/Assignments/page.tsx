@@ -2,9 +2,11 @@
 
 import Sidebar from '../components/Sidebar'
 import { useState, useEffect } from 'react'
-import { Search, Filter, Plus, Calendar, BookOpen, CheckCircle, Clock, X, Upload, Download, Paperclip } from 'lucide-react'
+import { Search, Plus, Calendar, BookOpen, CheckCircle, Clock, X, Upload, Download, Paperclip, Trash2 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { getAssignments, createAssignment, updateAssignment, submitAssignmentFile, downloadAssignmentFile, Assignment } from '@/lib/api'
+import { getAssignments, createAssignment, updateAssignment, deleteAssignment, submitAssignmentFile, downloadAssignmentFile, errorMessage, Assignment } from '@/lib/api'
+import { MAX_UPLOAD_MB } from '@/lib/config'
+import { daysUntil, dueLabel } from '@/lib/dates'
 import { useUser } from '../components/UserProvider'
 import { useAppData } from '../components/AppDataProvider'
 
@@ -28,13 +30,14 @@ export default function AssignmentsPage() {
   const [newDescription, setNewDescription] = useState('')
   const [newSubject, setNewSubject] = useState('')
   const [newDueDate, setNewDueDate] = useState('')
+  const [newPriority, setNewPriority] = useState<Assignment['priority']>('Medium')
 
   const fetchAssignments = async () => {
     try {
       const data = await getAssignments();
       setAssignments(data);
     } catch (err) {
-      setError('Failed to fetch assignments');
+      setError(errorMessage(err, 'Failed to fetch assignments'));
     } finally {
       setIsLoading(false);
     }
@@ -53,25 +56,37 @@ export default function AssignmentsPage() {
     if (!target) return;
     try {
       const updated = await updateAssignment(id, {
-        completed: !target.completed,
-        status: target.completed ? 'Pending' : 'Completed'
+        completed: !target.completed
       });
       setAssignments(assignments.map(a => a._id === id ? updated : a));
       refreshStats();
     } catch (err) {
-      setError('Failed to update assignment status');
+      setError(errorMessage(err, 'Failed to update assignment status'));
+    }
+  };
+
+  const handleDelete = async (assignment: Assignment) => {
+    if (!window.confirm(`Delete "${assignment.title}"? This also removes its uploaded file.`)) return;
+    try {
+      await deleteAssignment(assignment._id);
+      setAssignments(prev => prev.filter(a => a._id !== assignment._id));
+      refreshStats();
+    } catch (err) {
+      setError(errorMessage(err, 'Failed to delete assignment'));
     }
   };
 
   const handleFileUpload = async (id: string, e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    // Cleared so that picking the same file again still triggers an upload.
+    e.target.value = '';
     if (!file) return;
     try {
       const updated = await submitAssignmentFile(id, file);
       setAssignments(assignments.map(a => a._id === id ? updated : a));
       refreshStats();
     } catch (err) {
-      setError('Failed to upload submission file');
+      setError(errorMessage(err, 'Failed to upload submission file'));
     }
   };
 
@@ -79,7 +94,7 @@ export default function AssignmentsPage() {
     try {
       await downloadAssignmentFile(id, filename);
     } catch (err) {
-      setError('Failed to download submission file');
+      setError(errorMessage(err, 'Failed to download submission file'));
     }
   };
 
@@ -101,26 +116,21 @@ export default function AssignmentsPage() {
     }
   }
 
-  const daysLeft = (dueDate: string) => {
-    const today = new Date()
-    const due = new Date(dueDate)
-    const diffTime = due.getTime() - today.getTime()
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
-    return isNaN(diffDays) ? 0 : diffDays;
-  }
-
   const filteredAssignments = assignments.filter(assignment => {
     const matchesSearch = assignment.title.toLowerCase().includes(search.toLowerCase()) ||
                          assignment.subject.toLowerCase().includes(search.toLowerCase())
     const matchesStatus = statusFilter === 'All Status' || assignment.status === statusFilter
     const matchesSubject = subjectFilter === 'All Subjects' || assignment.subject === subjectFilter
+    const days = daysUntil(assignment.dueDate)
     let matchesDue = true
-    if (dueFilter === 'Due Today') matchesDue = daysLeft(assignment.dueDate) === 0
-    else if (dueFilter === 'Due This Week') matchesDue = daysLeft(assignment.dueDate) <= 7
-    else if (dueFilter === 'Due Next Week') matchesDue = daysLeft(assignment.dueDate) > 7 && daysLeft(assignment.dueDate) <= 14
-    else if (dueFilter === 'Due Soon') matchesDue = daysLeft(assignment.dueDate) <= 2
+    if (dueFilter === 'Due Today') matchesDue = days === 0
+    else if (dueFilter === 'Next 7 Days') matchesDue = days >= 0 && days <= 7
+    else if (dueFilter === 'In 8-14 Days') matchesDue = days > 7 && days <= 14
+    else if (dueFilter === 'Due Soon') matchesDue = !assignment.completed && days >= 0 && days <= 2
     return matchesSearch && matchesStatus && matchesSubject && matchesDue
   })
+
+  const subjects = [...new Set(assignments.map(a => a.subject))]
 
   const handleAddAssignment = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -130,7 +140,7 @@ export default function AssignmentsPage() {
         subject: newSubject,
         description: newDescription,
         dueDate: newDueDate,
-        priority: 'Medium',
+        priority: newPriority,
       })
       setAssignments([created, ...assignments])
       setShowAddPopup(false)
@@ -138,9 +148,10 @@ export default function AssignmentsPage() {
       setNewDescription('')
       setNewSubject('')
       setNewDueDate('')
+      setNewPriority('Medium')
       refreshStats()
     } catch (err) {
-      setError('Failed to create assignment')
+      setError(errorMessage(err, 'Failed to create assignment'));
     }
   }
 
@@ -148,7 +159,7 @@ export default function AssignmentsPage() {
     <div className="min-h-screen bg-gray-50 flex">
       <Sidebar />
       
-      <div className="flex-1">
+      <div className="flex-1 min-w-0">
         {/* Header */}
         <header className="page-header">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -160,7 +171,7 @@ export default function AssignmentsPage() {
               <div className="flex items-center space-x-4">
                 <button
                   onClick={handleProfileClick}
-                  className="w-12 h-12 rounded-full overflow-hidden shadow-lg hover:scale-110 transition-transform duration-200 cursor-pointer"
+                  className="hidden sm:block flex-shrink-0 w-12 h-12 rounded-full overflow-hidden shadow-lg hover:scale-110 transition-transform duration-200 cursor-pointer"
                 >
                   <img
                     src={avatarSrc}
@@ -173,11 +184,11 @@ export default function AssignmentsPage() {
           </div>
         </header>
 
-        <main className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
+        <main className="max-w-7xl mx-auto py-6 sm:py-8 px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
           {error && <div className="card p-4 text-sm text-red-600">{error}</div>}
 
           {/* Search + Filters */}
-          <div className="card p-6 animate-slide-in-left">
+          <div className="card p-5 sm:p-6 animate-slide-in-left">
             <div className="flex flex-col lg:flex-row gap-4 lg:items-center lg:justify-between">
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-3 text-gray-400 w-5 h-5" />
@@ -189,7 +200,7 @@ export default function AssignmentsPage() {
                   className="input-field pl-10"
                 />
               </div>
-              <div className="flex flex-wrap gap-3">
+              <div className="grid grid-cols-2 gap-3 lg:flex [&>:last-child:nth-child(odd)]:col-span-2">
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
@@ -206,11 +217,7 @@ export default function AssignmentsPage() {
                   className="input-field lg:w-auto"
                 >
                   <option>All Subjects</option>
-                  <option>Mathematics</option>
-                  <option>Computer Science</option>
-                  <option>Physics</option>
-                  <option>Chemistry</option>
-                  <option>History</option>
+                  {subjects.map(subject => <option key={subject}>{subject}</option>)}
                 </select>
                 <select
                   value={dueFilter}
@@ -219,8 +226,8 @@ export default function AssignmentsPage() {
                 >
                   <option>Due Date</option>
                   <option>Due Today</option>
-                  <option>Due This Week</option>
-                  <option>Due Next Week</option>
+                  <option>Next 7 Days</option>
+                  <option>In 8-14 Days</option>
                   <option>Due Soon</option>
                 </select>
               </div>
@@ -229,19 +236,19 @@ export default function AssignmentsPage() {
 
           {/* Assignments List */}
           {isLoading ? (
-            <div className="card p-8 text-center text-gray-600">Loading assignments...</div>
+            <div className="card p-5 sm:p-8 text-center text-gray-600">Loading assignments...</div>
           ) : (
             <div className="space-y-4 animate-fade-in-up">
               {filteredAssignments.map((assignment, index) => (
                 <div
                   key={assignment._id}
-                  className="card p-6 hover-lift"
+                  className="card p-5 sm:p-6 hover-lift"
                   style={{ animationDelay: `${index * 100}ms` }}
                 >
-                  <div className="flex items-start justify-between">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-3 mb-3">
-                        <h3 className="text-xl font-semibold text-gray-900">{assignment.title}</h3>
+                  <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-3 mb-3">
+                        <h3 className="min-w-0 break-words text-xl font-semibold text-gray-900">{assignment.title}</h3>
                         <span className={`px-3 py-1 text-sm font-medium rounded-full border ${getPriorityColor(assignment.priority)}`}>
                           {assignment.priority}
                         </span>
@@ -260,7 +267,7 @@ export default function AssignmentsPage() {
                         </div>
                       )}
 
-                      <div className="flex items-center gap-4 text-sm text-gray-600">
+                      <div className="flex flex-wrap items-center gap-4 text-sm text-gray-600">
                         <div className="flex items-center gap-2">
                           <BookOpen className="w-4 h-4" />
                           <span>{assignment.subject}</span>
@@ -271,12 +278,12 @@ export default function AssignmentsPage() {
                         </div>
                         <div className="flex items-center gap-2">
                           <Clock className="w-4 h-4" />
-                          <span>{daysLeft(assignment.dueDate)} days left</span>
+                          <span>{assignment.completed ? 'Done' : dueLabel(assignment.dueDate)}</span>
                         </div>
                       </div>
                     </div>
                     
-                    <div className="flex items-center gap-3 ml-6">
+                    <div className="flex items-center gap-3 md:ml-6">
                       <button
                         onClick={() => toggleComplete(assignment._id)}
                         className={`p-2 rounded-lg transition-colors duration-200 ${
@@ -290,7 +297,7 @@ export default function AssignmentsPage() {
                       </button>
 
                       {/* File Upload Button */}
-                      <label className="p-2 rounded-lg bg-blue-100 text-blue-600 hover:bg-blue-200 transition-colors duration-200 cursor-pointer" title="Upload Submission">
+                      <label className="p-2 rounded-lg bg-blue-100 text-blue-600 hover:bg-blue-200 transition-colors duration-200 cursor-pointer" title={`Upload submission (up to ${MAX_UPLOAD_MB} MB)`}>
                         <Upload className="w-5 h-5" />
                         <input
                           type="file"
@@ -309,6 +316,14 @@ export default function AssignmentsPage() {
                           <Download className="w-5 h-5" />
                         </button>
                       )}
+
+                      <button
+                        onClick={() => handleDelete(assignment)}
+                        className="p-2 rounded-lg bg-red-100 text-red-600 hover:bg-red-200 transition-colors duration-200"
+                        title="Delete assignment"
+                      >
+                        <Trash2 className="w-5 h-5" />
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -329,6 +344,7 @@ export default function AssignmentsPage() {
                   setSearch('');
                   setStatusFilter('All Status');
                   setSubjectFilter('All Subjects');
+                  setDueFilter('Due Date');
                 }}
                 className="btn-primary"
               >
@@ -338,9 +354,9 @@ export default function AssignmentsPage() {
           )}
 
           {/* Quick Actions */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-fade-in-up">
+          <div className="stat-grid md:grid-cols-3 animate-fade-in-up">
             <div
-              className="card p-6 text-center hover-lift cursor-pointer"
+              className="card p-5 sm:p-6 text-center hover-lift cursor-pointer"
               onClick={() => setShowAddPopup(true)}
             >
               <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -350,19 +366,16 @@ export default function AssignmentsPage() {
               <p className="text-gray-600">Create a new assignment</p>
             </div>
             
-            <div className="card p-6 text-center hover-lift cursor-pointer" onClick={() => {
-              const pending = assignments.find(a => !a.completed);
-              if (pending) toggleComplete(pending._id);
-            }}>
+            <div className="card p-5 sm:p-6 text-center hover-lift cursor-pointer" onClick={() => setStatusFilter('Pending')}>
               <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <CheckCircle className="w-8 h-8 text-green-600" />
               </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Mark Complete</h3>
-              <p className="text-gray-600">Update assignment status</p>
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">To Do</h3>
+              <p className="text-gray-600">Show pending assignments</p>
             </div>
             
             <div
-              className="card p-6 text-center hover-lift cursor-pointer"
+              className="card p-5 sm:p-6 text-center hover-lift cursor-pointer"
               onClick={() => setDueFilter('Due Soon')}
             >
               <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -377,12 +390,12 @@ export default function AssignmentsPage() {
 
       {/* Add Assignment Popup */}
       {showAddPopup && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white p-8 rounded-xl shadow-lg w-full max-w-md relative animate-fade-in-up">
+        <div className="modal-overlay">
+          <div className="modal-panel">
             <button
               onClick={() => setShowAddPopup(false)}
               className="absolute top-4 right-4 text-gray-500 hover:text-gray-700"
-            >
+             aria-label="Close">
               <X className="w-6 h-6" />
             </button>
             <h2 className="text-xl font-bold text-gray-900 mb-6">Add Assignment</h2>
@@ -418,6 +431,16 @@ export default function AssignmentsPage() {
                 className="input-field"
                 required
               />
+              <select
+                value={newPriority}
+                onChange={(e) => setNewPriority(e.target.value as Assignment['priority'])}
+                aria-label="Priority"
+                className="input-field"
+              >
+                <option value="High">High Priority</option>
+                <option value="Medium">Medium Priority</option>
+                <option value="Low">Low Priority</option>
+              </select>
               <button type="submit" className="btn-primary w-full">Submit</button>
             </form>
           </div>

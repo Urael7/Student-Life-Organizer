@@ -1,26 +1,25 @@
 import bcrypt from 'bcryptjs';
+import { DEMO_EMAIL, DEMO_MODE, DEMO_PASSWORD } from './config';
+import { addDays, todayIn } from './dates';
 import { connectDB } from './db';
 import { User } from './models/User';
 import { Assignment } from './models/Assignment';
 import { Schedule } from './models/Schedule';
 import { Exam } from './models/Exam';
-import { Notification } from './models/Notification';
 import { Transaction } from './models/Transaction';
 import { Budget } from './models/Budget';
 
 /**
- * Global cache to ensure seed logic runs only once per server process.
- * Eliminates redundant countDocuments() calls on every incoming request.
+ * Fills an empty database with a sample account, in demo mode only: the demo
+ * password is public. Cached so the check runs once per server process.
  */
 declare global {
-  // eslint-disable-next-line no-var
   var isDbSeeded: boolean | undefined;
-  // eslint-disable-next-line no-var
   var dbSeedPromise: Promise<void> | null | undefined;
 }
 
 export async function seedDatabase(): Promise<void> {
-  if (global.isDbSeeded) {
+  if (!DEMO_MODE || global.isDbSeeded) {
     return;
   }
 
@@ -38,10 +37,10 @@ export async function seedDatabase(): Promise<void> {
         return;
       }
 
-      const passwordHash = await bcrypt.hash('Password123!', 10);
+      const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
       const user = await User.create({
         name: 'John Doe',
-        email: 'student@example.com',
+        email: DEMO_EMAIL,
         passwordHash,
         phone: '(555) 123-4567',
         major: 'Computer Science',
@@ -52,11 +51,14 @@ export async function seedDatabase(): Promise<void> {
         dateOfBirth: '2000-05-15',
       });
 
+      const today = todayIn();
+      const day = (offset: number) => addDays(today, offset);
+
       await Promise.all([
         Assignment.insertMany([
-          { user: user._id, title: 'Calculus Problem Set 5', subject: 'Mathematics', description: 'Complete problems 1-20 from Chapter 3', dueDate: '2023-10-15', priority: 'High', status: 'Pending', completed: false },
-          { user: user._id, title: 'Programming Project', subject: 'Computer Science', description: 'Build a web application using React', dueDate: '2023-10-20', priority: 'High', status: 'Pending', completed: false },
-          { user: user._id, title: 'Physics Lab Report', subject: 'Physics', description: 'Write report on pendulum experiment', dueDate: '2023-10-12', priority: 'Medium', status: 'Completed', completed: true },
+          { user: user._id, title: 'Calculus Problem Set 5', subject: 'Mathematics', description: 'Complete problems 1-20 from Chapter 3', dueDate: day(2), priority: 'High', completed: false },
+          { user: user._id, title: 'Programming Project', subject: 'Computer Science', description: 'Build a web application using React', dueDate: day(9), priority: 'High', completed: false },
+          { user: user._id, title: 'Physics Lab Report', subject: 'Physics', description: 'Write report on pendulum experiment', dueDate: day(-3), priority: 'Medium', completed: true },
         ]),
         Schedule.insertMany([
           { user: user._id, day: 'Monday', time: '8:00 AM - 9:00 AM', subject: 'Mathematics', room: '201', professor: 'Dr. Smith', color: 'bg-blue-200 border-blue-500' },
@@ -64,21 +66,16 @@ export async function seedDatabase(): Promise<void> {
           { user: user._id, day: 'Tuesday', time: '9:00 AM - 10:00 AM', subject: 'Computer Science', room: 'Computer Lab', professor: 'Dr. Davis', color: 'bg-purple-200 border-purple-500' },
         ]),
         Exam.insertMany([
-          { user: user._id, subject: 'Mathematics', title: 'Calculus II - Midterm', date: '2023-10-25', time: '9:00 AM', location: 'Hall A', duration: '2 hours', status: 'Upcoming', priority: 'High' },
-          { user: user._id, subject: 'Computer Science', title: 'Data Structures - Final', date: '2023-11-05', time: '2:00 PM', location: 'Lab 201', duration: '3 hours', status: 'Upcoming', priority: 'High' },
-          { user: user._id, subject: 'Physics', title: 'Mechanics - Quiz', date: '2023-10-18', time: '10:00 AM', location: 'Room 105', duration: '1 hour', status: 'Completed', priority: 'Medium' },
-        ]),
-        Notification.insertMany([
-          { user: user._id, title: 'Assignment Due Soon', message: 'Your Calculus II assignment is due in 2 days. Don\'t forget to submit!', type: 'warning', timestamp: '2 hours ago', read: false, category: 'Academic' },
-          { user: user._id, title: 'Grade Posted', message: 'Your Physics quiz grade has been posted. Check your results!', type: 'success', timestamp: '1 day ago', read: false, category: 'Academic' },
-          { user: user._id, title: 'Class Cancelled', message: 'Today\'s Computer Science lecture has been cancelled due to instructor illness.', type: 'info', timestamp: '3 hours ago', read: true, category: 'Schedule' },
+          { user: user._id, subject: 'Mathematics', title: 'Calculus II - Midterm', date: day(3), time: '9:00 AM', location: 'Hall A', duration: '2 hours', status: 'Upcoming', priority: 'High' },
+          { user: user._id, subject: 'Computer Science', title: 'Data Structures - Final', date: day(14), time: '2:00 PM', location: 'Lab 201', duration: '3 hours', status: 'Upcoming', priority: 'High' },
+          { user: user._id, subject: 'Physics', title: 'Mechanics - Quiz', date: day(-4), time: '10:00 AM', location: 'Room 105', duration: '1 hour', status: 'Completed', priority: 'Medium' },
         ]),
         Transaction.insertMany([
-          { user: user._id, description: 'Salary Deposit', amount: 2500, type: 'income', category: 'Salary', date: '2023-10-15', status: 'completed', paymentMethod: 'Direct Deposit', reference: 'REF-001' },
-          { user: user._id, description: 'Grocery Shopping', amount: 85.5, type: 'expense', category: 'Food', date: '2023-10-14', status: 'completed', paymentMethod: 'Credit Card', reference: 'REF-002' },
-          { user: user._id, description: 'Freelance Project', amount: 500, type: 'income', category: 'Freelance', date: '2023-10-13', status: 'completed', paymentMethod: 'PayPal', reference: 'REF-003' },
+          { user: user._id, description: 'Salary Deposit', amount: 2500, type: 'income', category: 'Salary', date: day(0), status: 'completed', paymentMethod: 'Direct Deposit', reference: 'REF-001' },
+          { user: user._id, description: 'Grocery Shopping', amount: 85.5, type: 'expense', category: 'Food', date: day(-1), status: 'completed', paymentMethod: 'Credit Card', reference: 'REF-002' },
+          { user: user._id, description: 'Freelance Project', amount: 500, type: 'income', category: 'Freelance', date: day(-2), status: 'completed', paymentMethod: 'PayPal', reference: 'REF-003' },
         ]),
-        Budget.create({ user: user._id, month: 'Current Month', used: 1400, limit: 2000 }),
+        Budget.create({ user: user._id, limit: 2000 }),
       ]);
 
       global.isDbSeeded = true;
