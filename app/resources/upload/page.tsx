@@ -4,7 +4,8 @@ import Sidebar from '../../components/Sidebar'
 import { useState } from 'react'
 import { Upload, FileText, FileImage, FileVideo, Archive, X, ArrowLeft } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { createResource } from '@/lib/api'
+import { createResource, errorMessage } from '@/lib/api'
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from '@/lib/config'
 import { useUser } from '../../components/UserProvider'
 import { useAppData } from '../../components/AppDataProvider'
 
@@ -22,6 +23,7 @@ export default function ResourcesUploadPage() {
   const { avatarSrc } = useUser()
   const { refreshStats } = useAppData()
 
+  const [error, setError] = useState('')
   const [isUploading, setIsUploading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState(0)
   const [selectedFiles, setSelectedFiles] = useState<File[]>([])
@@ -45,6 +47,12 @@ export default function ResourcesUploadPage() {
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || [])
+    setSelectedFiles(prev => [...prev, ...files])
+  }
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    const files = Array.from(e.dataTransfer.files)
     setSelectedFiles(prev => [...prev, ...files])
   }
 
@@ -86,14 +94,24 @@ export default function ResourcesUploadPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (selectedFiles.length === 0) {
-      alert('Please select at least one file to upload')
+      setError('Please select at least one file to upload')
       return
     }
     if (!formData.title || !formData.category) {
-      alert('Please fill in all required fields')
+      setError('Please fill in all required fields')
       return
     }
 
+    if (selectedFiles.reduce((sum, file) => sum + file.size, 0) > MAX_UPLOAD_BYTES) {
+      setError(`Your files add up to more than ${MAX_UPLOAD_MB} MB`)
+      return
+    }
+    if (formData.visibility === 'course' && !formData.courseCode.trim()) {
+      setError('Enter the course for a course-only resource')
+      return
+    }
+
+    setError('')
     setIsUploading(true)
     setUploadProgress(20)
 
@@ -116,11 +134,10 @@ export default function ResourcesUploadPage() {
       await createResource(data)
       setUploadProgress(100)
 
-      alert('Files uploaded successfully!')
       refreshStats()
       router.push('/resources')
     } catch (err) {
-      alert('Failed to upload resources')
+      setError(errorMessage(err, 'Failed to upload resources'))
     } finally {
       setIsUploading(false)
     }
@@ -134,7 +151,7 @@ export default function ResourcesUploadPage() {
     <div className="min-h-screen bg-gray-50 flex">
       <Sidebar />
       
-      <div className="flex-1">
+      <div className="flex-1 min-w-0">
         {/* Header */}
         <header className="page-header">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -143,6 +160,7 @@ export default function ResourcesUploadPage() {
                 <div className="flex items-center gap-4">
                   <button
                     onClick={goBack}
+                    aria-label="Back"
                     className="p-2 rounded-lg hover:bg-gray-100 transition-colors duration-200"
                   >
                     <ArrowLeft className="w-5 h-5 text-gray-600" />
@@ -161,7 +179,7 @@ export default function ResourcesUploadPage() {
               <div className="flex items-center space-x-4">
                 <button
                   onClick={handleProfileClick}
-                  className="w-12 h-12 rounded-full overflow-hidden shadow-lg hover:scale-110 transition-transform duration-200 cursor-pointer"
+                  className="hidden sm:block flex-shrink-0 w-12 h-12 rounded-full overflow-hidden shadow-lg hover:scale-110 transition-transform duration-200 cursor-pointer"
                 >
                   <img
                     src={avatarSrc}
@@ -174,21 +192,27 @@ export default function ResourcesUploadPage() {
           </div>
         </header>
 
-        <main className="max-w-4xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
+        <main className="max-w-4xl mx-auto py-6 sm:py-8 px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
+          {error && <div className="card p-4 text-sm text-red-600">{error}</div>}
+
           {/* Upload Form */}
           <form onSubmit={handleSubmit} className="space-y-8">
             {/* File Selection */}
-            <div className="card p-8 animate-fade-in-up">
+            <div className="card p-5 sm:p-8 animate-fade-in-up">
               <h2 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
                 <Upload className="w-6 h-6 text-blue-600" />
                 Select Files
               </h2>
               
-              <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-blue-400 transition-colors duration-200">
+              <div
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={handleDrop}
+                className="border-2 border-dashed border-gray-300 rounded-lg p-5 sm:p-8 text-center hover:border-blue-400 transition-colors duration-200"
+              >
                 <Upload className="w-16 h-16 text-gray-400 mx-auto mb-4" />
                 <h3 className="text-lg font-semibold text-gray-900 mb-2">Drop files here or click to browse</h3>
-                <p className="text-gray-600 mb-4">Support for PDF, images, videos, and documents up to 100MB</p>
-                <label className="btn-primary cursor-pointer">
+                <p className="text-gray-600 mb-4">Support for PDF, images, videos, and documents, up to {MAX_UPLOAD_MB} MB in total</p>
+                <label className="btn-primary inline-block cursor-pointer">
                   <input
                     type="file"
                     multiple
@@ -208,18 +232,19 @@ export default function ResourcesUploadPage() {
                     {selectedFiles.map((file, index) => (
                       <div
                         key={index}
-                        className="flex items-center justify-between p-3 bg-gray-50 rounded-lg"
+                        className="flex items-center justify-between gap-3 p-3 bg-gray-50 rounded-lg"
                       >
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
                           {getFileIcon(file)}
-                          <div>
-                            <p className="font-medium text-gray-900">{file.name}</p>
+                          <div className="min-w-0">
+                            <p className="font-medium text-gray-900 break-words">{file.name}</p>
                             <p className="text-sm text-gray-600">{formatFileSize(file.size)}</p>
                           </div>
                         </div>
                         <button
                           type="button"
                           onClick={() => removeFile(index)}
+                          aria-label={`Remove ${file.name}`}
                           className="p-2 text-red-600 hover:bg-red-100 rounded-lg transition-colors duration-200"
                         >
                           <X className="w-4 h-4" />
@@ -232,7 +257,7 @@ export default function ResourcesUploadPage() {
             </div>
 
             {/* Resource Details */}
-            <div className="card p-8 animate-slide-in-left">
+            <div className="card p-5 sm:p-8 animate-slide-in-left">
               <h2 className="text-xl font-bold text-gray-900 mb-6">Resource Details</h2>
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -281,8 +306,13 @@ export default function ResourcesUploadPage() {
                     value={formData.courseCode}
                     onChange={handleInputChange}
                     className="input-field"
-                    placeholder="e.g., CS301, MATH201"
+                    placeholder="e.g., Mathematics"
                   />
+                  {formData.visibility === 'course' && (
+                    <p className="mt-1 text-xs text-gray-500">
+                      Shared with students who have a class with this exact name on their schedule.
+                    </p>
+                  )}
                 </div>
                 
                 <div>
@@ -346,7 +376,7 @@ export default function ResourcesUploadPage() {
 
             {/* Upload Progress */}
             {isUploading && (
-              <div className="card p-8 animate-fade-in-up">
+              <div className="card p-5 sm:p-8 animate-fade-in-up">
                 <h2 className="text-xl font-bold text-gray-900 mb-6">Uploading Files...</h2>
                 <div className="space-y-4">
                   <div className="w-full bg-gray-200 rounded-full h-3">
@@ -361,7 +391,7 @@ export default function ResourcesUploadPage() {
             )}
 
             {/* Submit Button */}
-            <div className="flex justify-end gap-4 animate-fade-in-up">
+            <div className="flex flex-wrap justify-end gap-4 animate-fade-in-up">
               <button
                 type="button"
                 onClick={goBack}

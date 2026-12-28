@@ -4,6 +4,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { useRouter, usePathname } from 'next/navigation';
 import axios from 'axios';
 import { getCurrentUser, uploadAvatar, UserProfile } from '@/lib/api';
+import { PUBLIC_PATHS } from '@/lib/publicPaths';
+import { useTheme } from './ThemeProvider';
 
 interface UserContextValue {
   user: UserProfile | null;
@@ -11,19 +13,18 @@ interface UserContextValue {
   avatarSrc: string;
   firstName: string;
   refreshUser: () => Promise<void>;
-  setUser: (user: UserProfile) => void;
+  setUser: (user: UserProfile | null) => void;
   handleAvatarUpload: (file: File) => Promise<void>;
 }
 
 const UserContext = createContext<UserContextValue | null>(null);
 
-const PUBLIC_PATHS = ['/', '/login', '/signup', '/logout'];
 
 function resolveAvatarSrc(avatarUrl?: string) {
   if (avatarUrl && avatarUrl.startsWith('/api/v1/')) {
     return avatarUrl;
   }
-  return '/profile.jfif';
+  return '/default-avatar.svg';
 }
 
 export function UserProvider({ children }: { children: React.ReactNode }) {
@@ -31,6 +32,13 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [user, setUser] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const { setTheme } = useTheme();
+
+  // The saved theme applies on a new device; a choice made on this one wins.
+  const savedTheme = user?.theme;
+  useEffect(() => {
+    if (savedTheme && !window.localStorage.getItem('theme')) setTheme(savedTheme);
+  }, [savedTheme, setTheme]);
 
   const refreshUser = useCallback(async () => {
     try {

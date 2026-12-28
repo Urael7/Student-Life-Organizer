@@ -1,40 +1,39 @@
 'use client'
 
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 
 type Theme = 'light' | 'dark'
 
 type ThemeContextValue = {
   theme: Theme
-  toggleTheme: () => void
+  setTheme: (theme: Theme) => void
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null)
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<Theme>('light')
+  const [theme, setThemeState] = useState<Theme>('light')
 
   useEffect(() => {
-    const storedTheme = window.localStorage.getItem('theme')
-    const preferredTheme: Theme = storedTheme === 'dark' || storedTheme === 'light'
-      ? storedTheme
-      : window.matchMedia('(prefers-color-scheme: dark)').matches
-        ? 'dark'
-        : 'light'
-
-    setTheme(preferredTheme)
+    const stored = window.localStorage.getItem('theme')
+    if (stored === 'dark' || stored === 'light') {
+      setThemeState(stored)
+    } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      setThemeState('dark')
+    }
   }, [])
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
     document.documentElement.style.colorScheme = theme
-    window.localStorage.setItem('theme', theme)
   }, [theme])
 
-  const value = useMemo(() => ({
-    theme,
-    toggleTheme: () => setTheme((current) => (current === 'dark' ? 'light' : 'dark')),
-  }), [theme])
+  const setTheme = useCallback((next: Theme) => {
+    window.localStorage.setItem('theme', next)
+    setThemeState(next)
+  }, [])
+
+  const value = useMemo(() => ({ theme, setTheme }), [theme, setTheme])
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
 }

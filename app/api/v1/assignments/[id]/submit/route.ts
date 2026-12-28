@@ -1,75 +1,26 @@
-import { NextRequest, NextResponse } from 'next/server';
-import mongoose from 'mongoose';
-import { connectDB } from '@/lib/db';
-import { seedDatabase } from '@/lib/seed';
+import { NextResponse } from 'next/server';
 import { Assignment } from '@/lib/models/Assignment';
-import { requireAuth, isAuthError } from '@/lib/auth';
+import { getFiles, readUploadForm, removeFile, storeFile } from '@/lib/server/files';
+import { authedRoute, HttpError, requestToday, requireObjectId } from '@/lib/server/http';
+import { serializeAssignment } from '@/lib/server/serializers';
 
-function getBucket() {
-  return new mongoose.mongo.GridFSBucket(mongoose.connection.db!, {
-    bucketName: 'assignmentSubmissions',
-  });
-}
+export const POST = authedRoute<{ id: string }>(async (request, user, { id }) => {
+  const assignment = await Assignment.findOne({ _id: requireObjectId(id), user: user.id });
+  if (!assignment) throw new HttpError(404, 'Assignment not found');
 
-// POST /api/v1/assignments/[id]/submit
-export async function POST(
-  request: NextRequest,
-  context: { params: Promise<{ id: string }> }
-) {
-  await connectDB();
-  await seedDatabase();
+  const [file] = getFiles(await readUploadForm(request), 'file');
+  const previousFileId = assignment.submissionFileId;
 
-  const auth = await requireAuth(request);
-  if (isAuthError(auth)) return auth;
+  assignment.submissionFileId = await storeFile('assignmentSubmissions', file);
+  assignment.submissionOriginalName = file.name;
+  assignment.submissionMimeType = file.type;
+  assignment.submissionFileSize = file.size;
+  assignment.submittedAt = new Date();
+  assignment.completed = true;
+  await assignment.save();
 
-  const { id } = await context.params;
+  // Only once the new file is safely recorded.
+  await removeFile('assignmentSubmissions', previousFileId);
 
-  try {
-    const assignment = await Assignment.findOne({ _id: id, user: auth.id });
-    if (!assignment) {
-      return NextResponse.json({ message: 'Assignment not found' }, { status: 404 });
-    }
-
-    const formData = await request.formData();
-    const file = formData.get('file') as File | null;
-
-    if (!file) {
-      return NextResponse.json({ message: 'No file uploaded' }, { status: 400 });
-    }
-
-    const bucket = getBucket();
-
-    if (assignment.submissionFileId) {
-      try {
-        await bucket.delete(assignment.submissionFileId);
-      } catch {
-        // ignore missing gridfs file
-      }
-    }
-
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const uploadStream = bucket.openUploadStream(file.name, {
-      contentType: file.type,
-    });
-
-    await new Promise<void>((resolve, reject) => {
-      uploadStream.on('error', reject);
-      uploadStream.on('finish', resolve);
-      uploadStream.end(buffer);
-    });
-
-    assignment.submissionFileId = uploadStream.id;
-    assignment.submissionOriginalName = file.name;
-    assignment.submissionMimeType = file.type;
-    assignment.submissionFileSize = file.size;
-    assignment.submittedAt = new Date();
-    assignment.completed = true;
-    assignment.status = 'Completed';
-    await assignment.save();
-
-    return NextResponse.json(assignment);
-  } catch (error) {
-    console.error('Assignment submit error:', error);
-    return NextResponse.json({ message: 'Internal server error' }, { status: 500 });
-  }
-}
+  return NextResponse.json(serializeAssignment(assignment, requestToday(request)));
+});

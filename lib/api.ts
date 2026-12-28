@@ -1,25 +1,24 @@
 import axios from 'axios';
 
-// Use same-origin proxy by default so auth cookies persist across page refreshes.
+// Same-origin by default, so the session cookie is sent with every request.
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL?.trim() || '';
 
 export const api = axios.create({
   baseURL: API_BASE_URL ? `${API_BASE_URL}/api/v1` : '/api/v1',
   withCredentials: true,
-  headers: {
-    'Content-Type': 'application/json',
-  },
 });
 
+// Lets the server work out "today" and "overdue" on the student's own calendar.
 api.interceptors.request.use((config) => {
-  if (typeof window !== 'undefined') {
-    const token = window.sessionStorage.getItem('authToken');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-  }
+  config.headers.set('X-Timezone', Intl.DateTimeFormat().resolvedOptions().timeZone);
   return config;
 });
+
+/** The server's own explanation of a failed request, or `fallback`. */
+export function errorMessage(error: unknown, fallback: string): string {
+  const message = axios.isAxiosError(error) ? error.response?.data?.message : undefined;
+  return typeof message === 'string' ? message : fallback;
+}
 
 export interface UserProfile {
   id: string;
@@ -33,7 +32,7 @@ export interface UserProfile {
   address: string;
   dateOfBirth: string;
   avatarUrl: string;
-  theme: 'light' | 'dark';
+  theme: 'light' | 'dark' | null;
 }
 
 export async function getCurrentUser(): Promise<UserProfile> {
@@ -46,14 +45,14 @@ export async function updateProfile(updates: Partial<UserProfile>): Promise<User
   return data.user;
 }
 
+export async function saveTheme(theme: 'light' | 'dark'): Promise<void> {
+  await api.patch('/users/me/theme', { theme });
+}
+
 export async function uploadAvatar(file: File): Promise<UserProfile> {
   const formData = new FormData();
   formData.append('avatar', file);
-  const { data } = await api.post<{ user: UserProfile }>('/users/me/avatar', formData, {
-    headers: {
-      'Content-Type': 'multipart/form-data',
-    },
-  });
+  const { data } = await api.post<{ user: UserProfile }>('/users/me/avatar', formData);
   return data.user;
 }
 
@@ -74,13 +73,41 @@ export interface Assignment {
   submittedAt?: string;
 }
 
+export interface AppNotification {
+  _id: string;
+  title: string;
+  message: string;
+  type: 'info' | 'success' | 'warning' | 'error';
+  read: boolean;
+  category: string;
+  createdAt: string;
+}
+
+export async function getNotifications(): Promise<AppNotification[]> {
+  const { data } = await api.get<AppNotification[]>('/notifications');
+  return data;
+}
+
+export async function markNotificationRead(id: string): Promise<AppNotification> {
+  const { data } = await api.patch<AppNotification>(`/notifications/${id}`, { read: true });
+  return data;
+}
+
+export async function markAllNotificationsRead(): Promise<void> {
+  await api.patch('/notifications');
+}
+
+export async function deleteNotification(id: string): Promise<void> {
+  await api.delete(`/notifications/${id}`);
+}
+
 export interface DashboardSummary {
   counts: {
     assignments: number;
     completedTasks: number;
     pendingTasks: number;
     activeCourses: number;
-    studyHours: number;
+    weeklyClassHours: number;
     upcomingExams: number;
     notifications: number;
     unreadNotifications: number;
@@ -91,10 +118,9 @@ export interface DashboardSummary {
     income: number;
     expense: number;
     net: number;
-    budget: unknown;
   };
   recentAssignments: Assignment[];
-  recentNotifications: unknown[];
+  recentNotifications: AppNotification[];
 }
 
 export async function getDashboardSummary(): Promise<DashboardSummary> {
@@ -124,11 +150,7 @@ export async function deleteAssignment(id: string): Promise<void> {
 export async function submitAssignmentFile(id: string, file: File): Promise<Assignment> {
   const formData = new FormData();
   formData.append('file', file);
-  const { data } = await api.post<Assignment>(`/assignments/${id}/submit`, formData, {
-    headers: {
-      'Content-Type': 'multipart/form-data',
-    },
-  });
+  const { data } = await api.post<Assignment>(`/assignments/${id}/submit`, formData);
   return data;
 }
 
@@ -170,11 +192,7 @@ export async function getResources(): Promise<Resource[]> {
 }
 
 export async function createResource(formData: FormData): Promise<{ resources: Resource[] }> {
-  const { data } = await api.post<{ resources: Resource[] }>('/resources', formData, {
-    headers: {
-      'Content-Type': 'multipart/form-data',
-    },
-  });
+  const { data } = await api.post<{ resources: Resource[] }>('/resources', formData);
   return data;
 }
 
@@ -289,22 +307,21 @@ export async function deleteTransaction(id: string): Promise<void> {
 }
 
 export interface CurrentBudget {
-  _id?: string;
+  /** `YYYY-MM` */
   month: string;
+  /** Spent this month, from the recorded transactions. */
   used: number;
+  /** 0 until the user sets a limit. */
   limit: number;
-  updatedAt?: string;
 }
 
-export async function getCurrentBudget(): Promise<CurrentBudget | null> {
-  const { data } = await api.get<{ budget: CurrentBudget | null }>('/budgets/current');
+export async function getCurrentBudget(): Promise<CurrentBudget> {
+  const { data } = await api.get<{ budget: CurrentBudget }>('/budgets/current');
   return data.budget;
 }
 
-export async function updateCurrentBudget(
-  budget: Partial<Pick<CurrentBudget, 'month' | 'used' | 'limit'>>
-): Promise<CurrentBudget> {
-  const { data } = await api.put<{ budget: CurrentBudget }>('/budgets/current', budget);
+export async function updateBudgetLimit(limit: number): Promise<CurrentBudget> {
+  const { data } = await api.put<{ budget: CurrentBudget }>('/budgets/current', { limit });
   return data.budget;
 }
 
@@ -313,9 +330,7 @@ export interface SpendingAnalytics {
   categories: { name: string; amount: number; percentage: number }[];
 }
 
-export async function getSpendingAnalytics(): Promise<SpendingAnalytics> {
-  const { data } = await api.get<SpendingAnalytics>('/analytics/spending');
+export async function getSpendingAnalytics(months: number): Promise<SpendingAnalytics> {
+  const { data } = await api.get<SpendingAnalytics>('/analytics/spending', { params: { months } });
   return data;
 }
-
-

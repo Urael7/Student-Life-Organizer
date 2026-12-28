@@ -25,10 +25,13 @@ import {
   CurrentBudget,
   getTransactions,
   getCurrentBudget,
-  updateCurrentBudget,
+  updateBudgetLimit,
+  errorMessage,
   createTransaction,
   deleteTransaction,
 } from "@/lib/api";
+import { formatMonth, todayIn } from "@/lib/dates";
+import { sumOf } from "@/lib/finance";
 
 function getCategoryIcon(category: string, type: "income" | "expense") {
   if (type === "income") {
@@ -52,16 +55,17 @@ export default function BudgetTracker() {
   const { avatarSrc } = useUser();
 
   const [budget, setBudget] = useState<CurrentBudget>({
-    month: "Current Month",
+    month: todayIn().slice(0, 7),
     used: 0,
-    limit: 2000,
+    limit: 0,
   });
   const [transactions, setTransactions] = useState<ApiTransaction[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
 
   // Modals state
   const [isBudgetModalOpen, setIsBudgetModalOpen] = useState(false);
-  const [newBudgetLimit, setNewBudgetLimit] = useState("2000");
+  const [newBudgetLimit, setNewBudgetLimit] = useState("");
   const [isAddTxModalOpen, setIsAddTxModalOpen] = useState(false);
   const [txSubmitting, setTxSubmitting] = useState(false);
 
@@ -71,7 +75,7 @@ export default function BudgetTracker() {
     amount: "",
     type: "expense" as "income" | "expense",
     category: "Food",
-    date: new Date().toISOString().split("T")[0],
+    date: todayIn(),
     paymentMethod: "Credit Card",
     status: "completed" as "completed" | "pending" | "failed",
   });
@@ -84,13 +88,11 @@ export default function BudgetTracker() {
         getTransactions(),
       ]);
 
-      if (fetchedBudget) {
-        setBudget(fetchedBudget);
-        setNewBudgetLimit(String(fetchedBudget.limit || 2000));
-      }
+      setBudget(fetchedBudget);
+      setNewBudgetLimit(fetchedBudget.limit ? String(fetchedBudget.limit) : "");
       setTransactions(fetchedTx);
     } catch (err) {
-      console.error("Failed to load budget data:", err);
+      setError(errorMessage(err, "Failed to load budget data"));
     } finally {
       setIsLoading(false);
     }
@@ -101,27 +103,16 @@ export default function BudgetTracker() {
   }, []);
 
   // Compute live financial totals from actual transactions
-  const totalIncome = useMemo(
-    () =>
-      transactions
-        .filter((t) => t.type === "income")
-        .reduce((sum, t) => sum + Number(t.amount || 0), 0),
-    [transactions]
-  );
-
-  const totalExpenses = useMemo(
-    () =>
-      transactions
-        .filter((t) => t.type === "expense")
-        .reduce((sum, t) => sum + Number(t.amount || 0), 0),
-    [transactions]
-  );
-
+  const totalIncome = useMemo(() => sumOf(transactions, "income"), [transactions]);
+  const totalExpenses = useMemo(() => sumOf(transactions, "expense"), [transactions]);
   const netBalance = totalIncome - totalExpenses;
 
-  // Real budget usage (based on real expense records or budget.used)
-  const actualBudgetUsed = totalExpenses > 0 ? totalExpenses : budget.used;
-  const budgetUsage = budget.limit > 0 ? (actualBudgetUsed / budget.limit) * 100 : 0;
+  // Budget usage covers this month only
+  const spentThisMonth = useMemo(
+    () => sumOf(transactions, "expense", budget.month),
+    [transactions, budget.month]
+  );
+  const budgetUsage = budget.limit > 0 ? (spentThisMonth / budget.limit) * 100 : 0;
   const isOverBudget = budgetUsage > 100;
 
   // Handle Budget Limit Update
@@ -131,15 +122,10 @@ export default function BudgetTracker() {
     if (isNaN(limitNum) || limitNum <= 0) return;
 
     try {
-      const updated = await updateCurrentBudget({
-        limit: limitNum,
-        used: actualBudgetUsed,
-        month: budget.month || "Current Month",
-      });
-      setBudget(updated);
+      setBudget(await updateBudgetLimit(limitNum));
       setIsBudgetModalOpen(false);
     } catch (err) {
-      console.error("Failed to update budget limit:", err);
+      setError(errorMessage(err, "Failed to update budget limit"));
     }
   };
 
@@ -165,25 +151,18 @@ export default function BudgetTracker() {
 
       setTransactions((prev) => [created, ...prev]);
 
-      // If it was an expense, update the budget.used
-      if (txForm.type === "expense") {
-        const nextUsed = actualBudgetUsed + amountNum;
-        await updateCurrentBudget({ used: nextUsed, limit: budget.limit });
-        setBudget((b) => ({ ...b, used: nextUsed }));
-      }
-
       setIsAddTxModalOpen(false);
       setTxForm({
         description: "",
         amount: "",
         type: "expense",
         category: "Food",
-        date: new Date().toISOString().split("T")[0],
+        date: todayIn(),
         paymentMethod: "Credit Card",
         status: "completed",
       });
     } catch (err) {
-      console.error("Failed to add transaction:", err);
+      setError(errorMessage(err, "Failed to add transaction"));
     } finally {
       setTxSubmitting(false);
     }
@@ -198,7 +177,7 @@ export default function BudgetTracker() {
       await deleteTransaction(id);
       setTransactions((prev) => prev.filter((t) => t._id !== id));
     } catch (err) {
-      console.error("Failed to delete transaction:", err);
+      setError(errorMessage(err, "Failed to delete transaction"));
     }
   };
 
@@ -206,7 +185,7 @@ export default function BudgetTracker() {
     <div className="min-h-screen bg-gray-50 flex">
       <Sidebar />
 
-      <div className="flex-1">
+      <div className="flex-1 min-w-0">
         {/* Header */}
         <header className="page-header border-b border-gray-200 bg-white shadow-sm">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -214,7 +193,7 @@ export default function BudgetTracker() {
               <div>
                 <h1 className="text-2xl font-bold text-gray-900">Budget Tracker</h1>
                 <p className="text-sm text-gray-500 mt-1">
-                  Live MongoDB-synced financial monitoring and expense controls.
+                  Track your income, expenses and monthly limit.
                 </p>
               </div>
               <div className="flex items-center space-x-4">
@@ -227,7 +206,7 @@ export default function BudgetTracker() {
                 </button>
                 <button
                   onClick={() => router.push("/profile")}
-                  className="w-10 h-10 rounded-full overflow-hidden shadow hover:scale-105 transition-transform"
+                  className="hidden sm:block flex-shrink-0 w-10 h-10 rounded-full overflow-hidden shadow hover:scale-105 transition-transform"
                 >
                   <img src={avatarSrc} alt="Profile" className="w-full h-full object-cover" />
                 </button>
@@ -236,16 +215,18 @@ export default function BudgetTracker() {
           </div>
         </header>
 
-        <main className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
+        <main className="max-w-7xl mx-auto py-6 sm:py-8 px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
+          {error && <div className="card p-4 text-sm text-red-600">{error}</div>}
+
           {/* Summary Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
             <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm text-center">
               <div className="w-14 h-14 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-3">
                 <Wallet className="w-7 h-7" />
               </div>
               <h3 className="text-sm font-medium text-gray-500 mb-1">Net Balance</h3>
               <p
-                className={`text-3xl font-extrabold ${
+                className={`text-2xl xl:text-3xl font-extrabold break-words ${
                   netBalance >= 0 ? "text-blue-600" : "text-red-600"
                 }`}
               >
@@ -258,7 +239,7 @@ export default function BudgetTracker() {
                 <TrendingUp className="w-7 h-7" />
               </div>
               <h3 className="text-sm font-medium text-gray-500 mb-1">Total Income</h3>
-              <p className="text-3xl font-extrabold text-green-600">
+              <p className="text-2xl xl:text-3xl font-extrabold break-words text-green-600">
                 ETB {totalIncome.toFixed(2)}
               </p>
             </div>
@@ -268,14 +249,14 @@ export default function BudgetTracker() {
                 <ShoppingCart className="w-7 h-7" />
               </div>
               <h3 className="text-sm font-medium text-gray-500 mb-1">Total Expenses</h3>
-              <p className="text-3xl font-extrabold text-red-600">
+              <p className="text-2xl xl:text-3xl font-extrabold break-words text-red-600">
                 ETB {totalExpenses.toFixed(2)}
               </p>
             </div>
           </div>
 
           {/* Budget Progress Card */}
-          <div className="bg-white p-6 sm:p-8 rounded-xl border border-gray-100 shadow-sm">
+          <div className="bg-white p-5 sm:p-8 rounded-xl border border-gray-100 shadow-sm">
             <div className="flex flex-wrap justify-between items-center mb-6 gap-4">
               <div className="flex items-center gap-3">
                 <div className="p-2 bg-purple-50 rounded-lg text-purple-600">
@@ -283,10 +264,12 @@ export default function BudgetTracker() {
                 </div>
                 <div>
                   <h2 className="text-lg font-bold text-gray-900">
-                    {budget.month || "Current Month"} Budget
+                    {formatMonth(budget.month)} Budget
                   </h2>
                   <p className="text-xs text-gray-500">
-                    Target ceiling: ETB {budget.limit.toLocaleString()}
+                    {budget.limit > 0
+                      ? `Monthly limit: ETB ${budget.limit.toLocaleString()}`
+                      : "No monthly limit set yet"}
                   </p>
                 </div>
               </div>
@@ -295,17 +278,20 @@ export default function BudgetTracker() {
                 className="flex items-center gap-2 text-sm bg-purple-50 text-purple-700 hover:bg-purple-100 px-4 py-2 rounded-lg font-medium transition"
               >
                 <Edit2 className="w-4 h-4" />
-                Edit Monthly Limit
+                {budget.limit > 0 ? "Edit Monthly Limit" : "Set Monthly Limit"}
               </button>
             </div>
 
             <div className="space-y-4">
-              <div className="flex justify-between items-center text-sm font-medium text-gray-700">
-                <span>Total Spent</span>
+              <div className="flex flex-wrap justify-between items-center gap-x-4 gap-y-1 text-sm font-medium text-gray-700">
+                <span>Spent This Month</span>
                 <span>
-                  ETB {actualBudgetUsed.toFixed(2)} / ETB {budget.limit.toFixed(2)}
+                  ETB {spentThisMonth.toFixed(2)}
+                  {budget.limit > 0 && ` / ETB ${budget.limit.toFixed(2)}`}
                 </span>
               </div>
+              {budget.limit > 0 && (
+              <>
               <div className="w-full bg-gray-100 rounded-full h-3.5 overflow-hidden">
                 <div
                   className={`h-full rounded-full transition-all duration-700 ${
@@ -314,7 +300,7 @@ export default function BudgetTracker() {
                   style={{ width: `${Math.min(budgetUsage, 100)}%` }}
                 ></div>
               </div>
-              <div className="flex justify-between items-center text-sm">
+              <div className="flex flex-wrap justify-between items-center gap-x-4 gap-y-1 text-sm">
                 <span
                   className={`font-semibold ${
                     isOverBudget
@@ -329,21 +315,23 @@ export default function BudgetTracker() {
                 {isOverBudget ? (
                   <span className="text-sm font-semibold text-red-600 flex items-center gap-1">
                     <AlertCircle className="w-4 h-4" />
-                    Over limit by ETB {(actualBudgetUsed - budget.limit).toFixed(2)}!
+                    Over limit by ETB {(spentThisMonth - budget.limit).toFixed(2)}!
                   </span>
                 ) : (
                   <span className="text-sm text-green-600 font-medium flex items-center gap-1">
                     <CheckCircle className="w-4 h-4" />
-                    ETB {(budget.limit - actualBudgetUsed).toFixed(2)} remaining
+                    ETB {(budget.limit - spentThisMonth).toFixed(2)} remaining
                   </span>
                 )}
               </div>
+              </>
+              )}
             </div>
           </div>
 
           {/* Real Transactions Section */}
-          <div className="bg-white p-6 sm:p-8 rounded-xl border border-gray-100 shadow-sm">
-            <div className="flex justify-between items-center mb-6">
+          <div className="bg-white p-5 sm:p-8 rounded-xl border border-gray-100 shadow-sm">
+            <div className="flex flex-wrap justify-between items-center gap-4 mb-6">
               <div className="flex items-center gap-3">
                 <div className="p-2 bg-green-50 rounded-lg text-green-600">
                   <BarChart2 className="w-6 h-6" />
@@ -380,20 +368,20 @@ export default function BudgetTracker() {
                 {transactions.slice(0, 8).map((tx) => (
                   <div
                     key={tx._id}
-                    className="flex items-center justify-between py-3.5 px-2 hover:bg-gray-50 rounded-lg transition"
+                    className="flex items-center justify-between gap-3 py-3.5 sm:px-2 hover:bg-gray-50 rounded-lg transition"
                   >
-                    <div className="flex items-center gap-3.5">
-                      <div className="p-2.5 bg-gray-100 rounded-lg">
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="hidden sm:block p-2.5 bg-gray-100 rounded-lg">
                         {getCategoryIcon(tx.category, tx.type)}
                       </div>
-                      <div>
-                        <h4 className="text-sm font-semibold text-gray-900">{tx.description}</h4>
+                      <div className="min-w-0">
+                        <h4 className="text-sm font-semibold text-gray-900 break-words">{tx.description}</h4>
                         <p className="text-xs text-gray-500">
                           {tx.category} • {tx.date} • {tx.paymentMethod}
                         </p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-2 sm:gap-4 flex-shrink-0">
                       <div className="text-right">
                         <p
                           className={`text-sm font-bold ${
@@ -457,14 +445,14 @@ export default function BudgetTracker() {
 
       {/* Edit Budget Limit Modal */}
       {isBudgetModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-100">
+        <div className="modal-overlay">
+          <div className="modal-panel">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-bold text-gray-900">Set Monthly Budget Limit</h3>
               <button
                 onClick={() => setIsBudgetModalOpen(false)}
                 className="text-gray-400 hover:text-gray-600"
-              >
+               aria-label="Close">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -476,6 +464,7 @@ export default function BudgetTracker() {
                 <input
                   type="number"
                   step="0.01"
+                  min="0.01"
                   required
                   value={newBudgetLimit}
                   onChange={(e) => setNewBudgetLimit(e.target.value)}
@@ -505,14 +494,14 @@ export default function BudgetTracker() {
 
       {/* Quick Add Transaction Modal */}
       {isAddTxModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-100">
+        <div className="modal-overlay">
+          <div className="modal-panel">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-bold text-gray-900">Record Transaction</h3>
               <button
                 onClick={() => setIsAddTxModalOpen(false)}
                 className="text-gray-400 hover:text-gray-600"
-              >
+               aria-label="Close">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -557,7 +546,7 @@ export default function BudgetTracker() {
                   value={txForm.description}
                   onChange={(e) => setTxForm((f) => ({ ...f, description: e.target.value }))}
                   placeholder="e.g. Textbooks, Groceries, Tutoring"
-                  className="w-full border border-gray-300 rounded-lg p-2.5 text-sm text-gray-900 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                  className="w-full border border-gray-300 rounded-lg p-2.5 text-gray-900 focus:ring-2 focus:ring-blue-500 focus:outline-none"
                 />
               </div>
 
@@ -569,11 +558,12 @@ export default function BudgetTracker() {
                   <input
                     type="number"
                     step="0.01"
+                    min="0.01"
                     required
                     value={txForm.amount}
                     onChange={(e) => setTxForm((f) => ({ ...f, amount: e.target.value }))}
                     placeholder="0.00"
-                    className="w-full border border-gray-300 rounded-lg p-2.5 text-sm text-gray-900 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    className="w-full border border-gray-300 rounded-lg p-2.5 text-gray-900 focus:ring-2 focus:ring-blue-500 focus:outline-none"
                   />
                 </div>
                 <div>
@@ -583,7 +573,7 @@ export default function BudgetTracker() {
                   <select
                     value={txForm.category}
                     onChange={(e) => setTxForm((f) => ({ ...f, category: e.target.value }))}
-                    className="w-full border border-gray-300 rounded-lg p-2.5 text-sm text-gray-900 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    className="w-full border border-gray-300 rounded-lg p-2.5 text-gray-900 focus:ring-2 focus:ring-blue-500 focus:outline-none"
                   >
                     <option value="Food">Food & Dining</option>
                     <option value="Transportation">Transportation</option>
@@ -606,7 +596,7 @@ export default function BudgetTracker() {
                     required
                     value={txForm.date}
                     onChange={(e) => setTxForm((f) => ({ ...f, date: e.target.value }))}
-                    className="w-full border border-gray-300 rounded-lg p-2.5 text-sm text-gray-900 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    className="w-full border border-gray-300 rounded-lg p-2.5 text-gray-900 focus:ring-2 focus:ring-blue-500 focus:outline-none"
                   />
                 </div>
                 <div>
@@ -616,7 +606,7 @@ export default function BudgetTracker() {
                   <select
                     value={txForm.paymentMethod}
                     onChange={(e) => setTxForm((f) => ({ ...f, paymentMethod: e.target.value }))}
-                    className="w-full border border-gray-300 rounded-lg p-2.5 text-sm text-gray-900 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    className="w-full border border-gray-300 rounded-lg p-2.5 text-gray-900 focus:ring-2 focus:ring-blue-500 focus:outline-none"
                   >
                     <option value="Credit Card">Credit Card</option>
                     <option value="Debit Card">Debit Card</option>

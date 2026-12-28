@@ -3,13 +3,15 @@
 import Link from 'next/link';
 import { FormEvent, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import axios from 'axios';
-import { api } from '@/lib/api';
+import { api, errorMessage, UserProfile } from '@/lib/api';
+import { PASSWORD_HINT } from '@/lib/config';
+import { useUser } from '../components/UserProvider';
 
 export default function SignupPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const router = useRouter();
+  const { setUser } = useUser();
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -30,42 +32,25 @@ export default function SignupPage() {
     }
 
     try {
-      const response = await api.post<{ user: unknown; token: string }>('/auth/signup', {
+      const { data } = await api.post<{ user: UserProfile }>('/auth/signup', {
         name,
         email,
         password,
         phone,
       });
-
-      if (response.data.token) {
-        window.sessionStorage.setItem('authToken', response.data.token);
-      }
-
+      setUser(data.user);
       router.push('/dashboard');
     } catch (requestError) {
-      const message = axios.isAxiosError(requestError)
-        ? requestError.response?.data?.message || 'Sign up failed'
-        : 'Sign up failed';
-      setError(message);
+      setError(errorMessage(requestError, 'Sign up failed'));
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-100">
-      <div className="bg-white p-8 rounded-lg shadow-md w-full max-w-md">
+    <div className="min-h-screen flex items-center justify-center bg-gray-100 px-4 py-16">
+      <div className="bg-white p-6 sm:p-8 rounded-lg shadow-md w-full max-w-md">
         <h1 className="text-2xl font-bold mb-6 text-center">Sign Up Page</h1>
-
-        <button className="w-full bg-white border border-gray-300 text-gray-700 py-2 rounded-md mb-2 flex items-center justify-center">
-          <span className="mr-2">G</span> Sign up with Google
-        </button>
-
-        <button className="w-full bg-white border border-gray-300 text-gray-700 py-2 rounded-md mb-4 flex items-center justify-center">
-          <span className="mr-2">f</span> Sign up with Facebook
-        </button>
-
-        <div className="text-center text-gray-500 mb-4">or</div>
 
         {error && <p className="mb-4 text-sm text-red-600">{error}</p>}
 
@@ -97,17 +82,19 @@ export default function SignupPage() {
             type="password"
             name="password"
             placeholder="Enter Password"
-            className="w-full bg-gray-100 border text-black border-gray-300 py-2 px-4 rounded-md mb-4"
-            minLength={6}
+            className="w-full bg-gray-100 border text-black border-gray-300 py-2 px-4 rounded-md mb-1"
+            minLength={8}
+            autoComplete="new-password"
             required
           />
+          <p className="mb-4 text-xs text-gray-500">{PASSWORD_HINT}</p>
 
           <input
             type="password"
             name="confirmPassword"
             placeholder="Confirm Password"
             className="w-full bg-gray-100 border text-black border-gray-300 py-2 px-4 rounded-md mb-4"
-            minLength={6}
+            minLength={8}
             required
           />
 

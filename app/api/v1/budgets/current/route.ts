@@ -1,50 +1,30 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { connectDB } from '@/lib/db';
-import { seedDatabase } from '@/lib/seed';
+import { NextResponse } from 'next/server';
+import { sumOf } from '@/lib/finance';
 import { Budget } from '@/lib/models/Budget';
-import { requireAuth, isAuthError } from '@/lib/auth';
+import { Transaction } from '@/lib/models/Transaction';
+import { authedRoute, readJson, requestToday } from '@/lib/server/http';
+import { budgetSchema } from '@/lib/validation';
 
-// GET /api/v1/budgets/current
-export async function GET(request: NextRequest) {
-  await connectDB();
-  await seedDatabase();
-
-  const auth = await requireAuth(request);
-  if (isAuthError(auth)) return auth;
-
-  try {
-    const budget = await Budget.findOne({ user: auth.id }).sort({ updatedAt: -1 });
-    return NextResponse.json({ budget });
-  } catch (error) {
-    console.error('Budget GET error:', error);
-    return NextResponse.json({ message: 'Internal server error' }, { status: 500 });
-  }
+/** This month's budget. `limit` is 0 until the user sets one. */
+async function currentBudget(userId: string, today: string) {
+  const month = today.slice(0, 7);
+  const [budget, expenses] = await Promise.all([
+    Budget.findOne({ user: userId }).sort({ updatedAt: -1 }),
+    Transaction.find({ user: userId, type: 'expense', date: { $regex: `^${month}` } }),
+  ]);
+  return { month, limit: budget?.limit ?? 0, used: sumOf(expenses, 'expense', month) };
 }
 
-// PUT /api/v1/budgets/current
-export async function PUT(request: NextRequest) {
-  await connectDB();
-  await seedDatabase();
+export const GET = authedRoute(async (request, user) =>
+  NextResponse.json({ budget: await currentBudget(user.id, requestToday(request)) })
+);
 
-  const auth = await requireAuth(request);
-  if (isAuthError(auth)) return auth;
-
-  try {
-    const body = await request.json();
-    const budget = await Budget.findOneAndUpdate(
-      { user: auth.id },
-      {
-        month: body.month || 'Current Month',
-        used: Number(body.used || 0),
-        limit: Number(body.limit || 0),
-        user: auth.id,
-      },
-      { new: true, upsert: true }
-    );
-
-    return NextResponse.json({ budget });
-  } catch (error) {
-    console.error('Budget PUT error:', error);
-    return NextResponse.json({ message: 'Internal server error' }, { status: 500 });
-  }
-}
+export const PUT = authedRoute(async (request, user) => {
+  const { limit } = await readJson(request, budgetSchema);
+  await Budget.findOneAndUpdate(
+    { user: user.id },
+    { limit },
+    { upsert: true, sort: { updatedAt: -1 } }
+  );
+  return NextResponse.json({ budget: await currentBudget(user.id, requestToday(request)) });
+});

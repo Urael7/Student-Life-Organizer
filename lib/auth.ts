@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import jwt from 'jsonwebtoken';
-import { cookies } from 'next/headers';
+import jwt, { SignOptions } from 'jsonwebtoken';
+import { IUser, User } from './models/User';
+
+const COOKIE_NAME = 'authToken';
+const REMEMBER_SECONDS = 30 * 24 * 60 * 60;
+const PLACEHOLDER_SECRETS = [
+  'replace-me-with-a-long-random-secret-key-for-jwt-signing',
+  'your-secure-random-secret-key-here',
+];
 
 export interface AuthPayload {
   id: string;
@@ -8,66 +15,72 @@ export interface AuthPayload {
   name: string;
 }
 
-/**
- * Extract and verify the JWT from the request.
- * Checks Authorization header first, then falls back to the authToken cookie.
- * Returns the decoded payload or null if invalid/missing.
- */
-export async function getAuthUser(request: NextRequest): Promise<AuthPayload | null> {
+interface TokenPayload extends AuthPayload {
+  /** Must match the user's tokenVersion; raised to sign out every session. */
+  version?: number;
+}
+
+function jwtSecret(): string {
   const secret = process.env.JWT_SECRET;
-  if (!secret) {
-    throw new Error('JWT_SECRET is not set');
+  if (!secret) throw new Error('JWT_SECRET is not set');
+  if (process.env.NODE_ENV === 'production' && PLACEHOLDER_SECRETS.includes(secret)) {
+    throw new Error('JWT_SECRET is still the example value. Generate a random one.');
   }
+  return secret;
+}
 
-  // Try Authorization header first
-  const authHeader = request.headers.get('authorization');
-  let token: string | null = null;
+function cookieOptions() {
+  return {
+    httpOnly: true,
+    secure: process.env.COOKIE_SECURE
+      ? process.env.COOKIE_SECURE === 'true'
+      : process.env.NODE_ENV === 'production',
+    sameSite: 'lax' as const,
+    path: '/',
+  };
+}
 
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    token = authHeader.slice(7);
-  }
+/** Signs the user in. Without `remember` the cookie ends with the browser session. */
+export function setSession(response: NextResponse, user: IUser, remember: boolean): NextResponse {
+  const payload: TokenPayload = {
+    id: String(user._id),
+    email: user.email,
+    name: user.name,
+    version: user.tokenVersion ?? 0,
+  };
+  const expiresIn = remember
+    ? REMEMBER_SECONDS
+    : ((process.env.JWT_EXPIRES_IN || '7d') as SignOptions['expiresIn']);
+  const token = jwt.sign(payload, jwtSecret(), { expiresIn });
+  response.cookies.set(COOKIE_NAME, token, {
+    ...cookieOptions(),
+    ...(remember ? { maxAge: REMEMBER_SECONDS } : {}),
+  });
+  return response;
+}
 
-  // Fall back to cookie
-  if (!token) {
-    const cookieStore = await cookies();
-    token = cookieStore.get('authToken')?.value ?? null;
-  }
+export function clearSession(response: NextResponse): NextResponse {
+  response.cookies.set(COOKIE_NAME, '', { ...cookieOptions(), maxAge: 0 });
+  return response;
+}
 
-  if (!token) {
-    return null;
-  }
+/** The signed-in user from the bearer token or session cookie, or null. */
+export async function getAuthUser(request: NextRequest): Promise<AuthPayload | null> {
+  const header = request.headers.get('authorization');
+  const token = header?.startsWith('Bearer ')
+    ? header.slice(7)
+    : request.cookies.get(COOKIE_NAME)?.value;
+  if (!token) return null;
 
+  const secret = jwtSecret();
+  let payload: TokenPayload;
   try {
-    const payload = jwt.verify(token, secret) as AuthPayload;
-    return payload;
+    payload = jwt.verify(token, secret) as TokenPayload;
   } catch {
     return null;
   }
-}
 
-/**
- * Require authentication. Returns the user payload or a 401 NextResponse.
- */
-export async function requireAuth(
-  request: NextRequest
-): Promise<AuthPayload | NextResponse> {
-  const user = await getAuthUser(request);
-
-  if (!user) {
-    return NextResponse.json(
-      { message: 'Authentication required' },
-      { status: 401 }
-    );
-  }
-
-  return user;
-}
-
-/**
- * Type guard: check if the result of requireAuth is a NextResponse (error).
- */
-export function isAuthError(
-  result: AuthPayload | NextResponse
-): result is NextResponse {
-  return result instanceof NextResponse;
+  const user = await User.findById(payload.id).select('name email tokenVersion');
+  if (!user || (user.tokenVersion ?? 0) !== (payload.version ?? 0)) return null;
+  return { id: String(user._id), email: user.email, name: user.name };
 }
