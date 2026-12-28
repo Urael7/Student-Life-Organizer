@@ -43,7 +43,7 @@ const emptyProfileData: ProfileData = {
 
 export default function ProfileEditPage() {
   const router = useRouter();
-  const { avatarSrc, setUser } = useUser();
+  const { avatarSrc, setUser, handleAvatarUpload } = useUser();
   const [isEditing, setIsEditing] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
@@ -135,7 +135,7 @@ export default function ProfileEditPage() {
     <div className="min-h-screen bg-gray-50 flex">
       <Sidebar />
       
-      <div className="flex-1">
+      <div className="flex-1 min-w-0">
         {/* Header */}
         <header className="page-header">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -144,6 +144,7 @@ export default function ProfileEditPage() {
                 <div className="flex items-center gap-4">
                   <button
                     onClick={goBack}
+                    aria-label="Back"
                     className="p-2 rounded-lg hover:bg-gray-100 transition-colors duration-200"
                   >
                     <ArrowLeft className="w-5 h-5 text-gray-600" />
@@ -157,9 +158,8 @@ export default function ProfileEditPage() {
               <div className="flex items-center space-x-4">
                 <button
                   onClick={handleProfileClick}
-                  className="w-12 h-12 rounded-full overflow-hidden shadow-lg hover:scale-110 transition-transform duration-200 cursor-pointer"
+                  className="hidden sm:block flex-shrink-0 w-12 h-12 rounded-full overflow-hidden shadow-lg hover:scale-110 transition-transform duration-200 cursor-pointer"
                 >
-                  { }
                   <img
                     src={avatarSrc}
                     alt="Profile"
@@ -171,16 +171,15 @@ export default function ProfileEditPage() {
           </div>
         </header>
 
-        <main className="max-w-4xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
+        <main className="max-w-4xl mx-auto py-6 sm:py-8 px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
           {isLoading ? (
-            <div className="card p-8 text-center text-gray-600">Loading profile...</div>
+            <div className="card p-5 sm:p-8 text-center text-gray-600">Loading profile...</div>
           ) : (
           <>
           {error && <div className="card p-4 text-sm text-red-600">{error}</div>}
           {/* Profile Picture Section */}
-          <div className="card p-8 text-center animate-fade-in-up">
+          <div className="card p-5 sm:p-8 text-center animate-fade-in-up">
             <div className="relative inline-block mb-6">
-              { }
               <img
                 src={avatarSrc}
                 alt="Profile"
@@ -191,8 +190,17 @@ export default function ProfileEditPage() {
                   <Camera className="w-5 h-5 text-white" />
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
                     className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0]
+                      if (!file) return
+                      try {
+                        await handleAvatarUpload(file)
+                      } catch (uploadError) {
+                        setError(errorMessage(uploadError, 'Failed to upload profile picture'))
+                      }
+                    }}
                   />
                 </label>
               )}
@@ -201,11 +209,13 @@ export default function ProfileEditPage() {
             <h2 className="text-2xl font-bold text-gray-900 mb-3">
               {profileData.firstName} {profileData.lastName}
             </h2>
-            <p className="text-gray-600">{profileData.major} • {profileData.year}</p>
+            <p className="text-gray-600">
+              {[profileData.major, profileData.year].filter(Boolean).join(' • ')}
+            </p>
           </div>
 
           {/* Personal Information */}
-          <div className="card p-8 animate-slide-in-left">
+          <div className="card p-5 sm:p-8 animate-slide-in-left">
             <h3 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
               <User className="w-6 h-6 text-blue-600" />
               Personal Information
@@ -299,7 +309,7 @@ export default function ProfileEditPage() {
           </div>
 
           {/* Academic Information */}
-          <div className="card p-8 animate-slide-in-left">
+          <div className="card p-5 sm:p-8 animate-slide-in-left">
             <h3 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
               <GraduationCap className="w-6 h-6 text-purple-600" />
               Academic Information
@@ -360,7 +370,7 @@ export default function ProfileEditPage() {
           </div>
 
           {/* Bio Section */}
-          <div className="card p-8 animate-fade-in-up">
+          <div className="card p-5 sm:p-8 animate-fade-in-up">
             <h3 className="text-xl font-bold text-gray-900 mb-6">About Me</h3>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">Bio</label>
@@ -377,7 +387,7 @@ export default function ProfileEditPage() {
           </div>
 
           {/* Action Buttons */}
-          <div className="flex justify-end gap-4 animate-fade-in-up">
+          <div className="flex flex-wrap justify-end gap-4 animate-fade-in-up">
             {isEditing ? (
               <>
                 <button
@@ -406,33 +416,6 @@ export default function ProfileEditPage() {
                 Edit Profile
               </button>
             )}
-          </div>
-
-          {/* Quick Actions */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-fade-in-up">
-            <div className="card p-6 text-center hover-lift cursor-pointer">
-              <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <User className="w-8 h-8 text-blue-600" />
-              </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">View Profile</h3>
-              <p className="text-gray-600">See your current profile</p>
-            </div>
-            
-            <div className="card p-6 text-center hover-lift cursor-pointer">
-              <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <Camera className="w-8 h-8 text-green-600" />
-              </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Change Photo</h3>
-              <p className="text-gray-600">Update profile picture</p>
-            </div>
-            
-            <div className="card p-6 text-center hover-lift cursor-pointer">
-              <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <GraduationCap className="w-8 h-8 text-purple-600" />
-              </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">Academic Info</h3>
-              <p className="text-gray-600">Update course details</p>
-            </div>
           </div>
           </>
           )}

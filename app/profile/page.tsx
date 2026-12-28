@@ -133,7 +133,7 @@ const ProfilePage: React.FC = () => {
     <div className="min-h-screen bg-gray-50 flex">
       <Sidebar />
       
-      <div className="flex-1">
+      <div className="flex-1 min-w-0">
         {/* Header */}
         <header className="page-header">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -176,16 +176,15 @@ const ProfilePage: React.FC = () => {
           </div>
         </header>
 
-        <main className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
+        <main className="max-w-7xl mx-auto py-6 sm:py-8 px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
           {isLoading ? (
-            <div className="card p-8 text-center text-gray-600">Loading profile...</div>
+            <div className="card p-5 sm:p-8 text-center text-gray-600">Loading profile...</div>
           ) : (
           <>
           {error && <div className="card p-4 text-sm text-red-600">{error}</div>}
           {/* Profile Header */}
-          <div className="card p-8 text-center animate-fade-in-up">
+          <div className="card p-5 sm:p-8 text-center animate-fade-in-up">
             <div className="relative inline-block mb-6">
-              { }
               <img
                 src={avatarSrc}
                 alt="Profile"
@@ -244,7 +243,7 @@ const ProfilePage: React.FC = () => {
           </div>
 
           {/* Personal Information */}
-          <div className="card p-8 animate-slide-in-left">
+          <div className="card p-5 sm:p-8 animate-slide-in-left">
             <h3 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
               <User className="w-6 h-6 text-blue-600" />
               Personal Information
@@ -302,7 +301,7 @@ const ProfilePage: React.FC = () => {
           </div>
 
           {/* Academic Information */}
-          <div className="card p-8 animate-slide-in-left">
+          <div className="card p-5 sm:p-8 animate-slide-in-left">
             <h3 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
               <Award className="w-6 h-6 text-purple-600" />
               Academic Information
@@ -375,7 +374,7 @@ const ProfilePage: React.FC = () => {
           </div>
 
           {/* Enrolled Courses */}
-          <div className="card p-8 animate-fade-in-up">
+          <div className="card p-5 sm:p-8 animate-fade-in-up">
             <h3 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
               <BookOpen className="w-6 h-6 text-green-600" />
               Enrolled Courses
@@ -398,8 +397,8 @@ const ProfilePage: React.FC = () => {
           </div>
 
           {/* Quick Stats */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 animate-fade-in-up">
-            <div className="card p-6 text-center hover-lift">
+          <div className="stat-grid md:grid-cols-4 animate-fade-in-up">
+            <div className="card p-5 sm:p-6 text-center hover-lift">
               <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <BookOpen className="w-8 h-8 text-blue-600" />
               </div>
@@ -407,7 +406,7 @@ const ProfilePage: React.FC = () => {
               <p className="text-3xl font-bold text-blue-600">{courses.length}</p>
             </div>
             
-            <div className="card p-6 text-center hover-lift">
+            <div className="card p-5 sm:p-6 text-center hover-lift">
               <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <CheckCircle className="w-8 h-8 text-green-600" />
               </div>
@@ -415,7 +414,7 @@ const ProfilePage: React.FC = () => {
               <p className="text-3xl font-bold text-green-600">{stats?.counts.completedTasks ?? 0}</p>
             </div>
 
-            <div className="card p-6 text-center hover-lift">
+            <div className="card p-5 sm:p-6 text-center hover-lift">
               <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <Clock className="w-8 h-8 text-purple-600" />
               </div>
@@ -423,7 +422,7 @@ const ProfilePage: React.FC = () => {
               <p className="text-3xl font-bold text-purple-600">{stats?.counts.pendingTasks ?? 0}</p>
             </div>
 
-            <div className="card p-6 text-center hover-lift">
+            <div className="card p-5 sm:p-6 text-center hover-lift">
               <div className="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <ClipboardList className="w-8 h-8 text-orange-600" />
               </div>

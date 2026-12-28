@@ -185,7 +185,7 @@ export default function BudgetTracker() {
     <div className="min-h-screen bg-gray-50 flex">
       <Sidebar />
 
-      <div className="flex-1">
+      <div className="flex-1 min-w-0">
         {/* Header */}
         <header className="page-header border-b border-gray-200 bg-white shadow-sm">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -206,7 +206,7 @@ export default function BudgetTracker() {
                 </button>
                 <button
                   onClick={() => router.push("/profile")}
-                  className="w-10 h-10 rounded-full overflow-hidden shadow hover:scale-105 transition-transform"
+                  className="hidden sm:block flex-shrink-0 w-10 h-10 rounded-full overflow-hidden shadow hover:scale-105 transition-transform"
                 >
                   <img src={avatarSrc} alt="Profile" className="w-full h-full object-cover" />
                 </button>
@@ -215,18 +215,18 @@ export default function BudgetTracker() {
           </div>
         </header>
 
-        <main className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
+        <main className="max-w-7xl mx-auto py-6 sm:py-8 px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
           {error && <div className="card p-4 text-sm text-red-600">{error}</div>}
 
           {/* Summary Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
             <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm text-center">
               <div className="w-14 h-14 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-3">
                 <Wallet className="w-7 h-7" />
               </div>
               <h3 className="text-sm font-medium text-gray-500 mb-1">Net Balance</h3>
               <p
-                className={`text-3xl font-extrabold ${
+                className={`text-2xl xl:text-3xl font-extrabold break-words ${
                   netBalance >= 0 ? "text-blue-600" : "text-red-600"
                 }`}
               >
@@ -239,7 +239,7 @@ export default function BudgetTracker() {
                 <TrendingUp className="w-7 h-7" />
               </div>
               <h3 className="text-sm font-medium text-gray-500 mb-1">Total Income</h3>
-              <p className="text-3xl font-extrabold text-green-600">
+              <p className="text-2xl xl:text-3xl font-extrabold break-words text-green-600">
                 ETB {totalIncome.toFixed(2)}
               </p>
             </div>
@@ -249,14 +249,14 @@ export default function BudgetTracker() {
                 <ShoppingCart className="w-7 h-7" />
               </div>
               <h3 className="text-sm font-medium text-gray-500 mb-1">Total Expenses</h3>
-              <p className="text-3xl font-extrabold text-red-600">
+              <p className="text-2xl xl:text-3xl font-extrabold break-words text-red-600">
                 ETB {totalExpenses.toFixed(2)}
               </p>
             </div>
           </div>
 
           {/* Budget Progress Card */}
-          <div className="bg-white p-6 sm:p-8 rounded-xl border border-gray-100 shadow-sm">
+          <div className="bg-white p-5 sm:p-8 rounded-xl border border-gray-100 shadow-sm">
             <div className="flex flex-wrap justify-between items-center mb-6 gap-4">
               <div className="flex items-center gap-3">
                 <div className="p-2 bg-purple-50 rounded-lg text-purple-600">
@@ -283,7 +283,7 @@ export default function BudgetTracker() {
             </div>
 
             <div className="space-y-4">
-              <div className="flex justify-between items-center text-sm font-medium text-gray-700">
+              <div className="flex flex-wrap justify-between items-center gap-x-4 gap-y-1 text-sm font-medium text-gray-700">
                 <span>Spent This Month</span>
                 <span>
                   ETB {spentThisMonth.toFixed(2)}
@@ -300,7 +300,7 @@ export default function BudgetTracker() {
                   style={{ width: `${Math.min(budgetUsage, 100)}%` }}
                 ></div>
               </div>
-              <div className="flex justify-between items-center text-sm">
+              <div className="flex flex-wrap justify-between items-center gap-x-4 gap-y-1 text-sm">
                 <span
                   className={`font-semibold ${
                     isOverBudget
@@ -330,8 +330,8 @@ export default function BudgetTracker() {
           </div>
 
           {/* Real Transactions Section */}
-          <div className="bg-white p-6 sm:p-8 rounded-xl border border-gray-100 shadow-sm">
-            <div className="flex justify-between items-center mb-6">
+          <div className="bg-white p-5 sm:p-8 rounded-xl border border-gray-100 shadow-sm">
+            <div className="flex flex-wrap justify-between items-center gap-4 mb-6">
               <div className="flex items-center gap-3">
                 <div className="p-2 bg-green-50 rounded-lg text-green-600">
                   <BarChart2 className="w-6 h-6" />
@@ -368,20 +368,20 @@ export default function BudgetTracker() {
                 {transactions.slice(0, 8).map((tx) => (
                   <div
                     key={tx._id}
-                    className="flex items-center justify-between py-3.5 px-2 hover:bg-gray-50 rounded-lg transition"
+                    className="flex items-center justify-between gap-3 py-3.5 sm:px-2 hover:bg-gray-50 rounded-lg transition"
                   >
-                    <div className="flex items-center gap-3.5">
-                      <div className="p-2.5 bg-gray-100 rounded-lg">
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="hidden sm:block p-2.5 bg-gray-100 rounded-lg">
                         {getCategoryIcon(tx.category, tx.type)}
                       </div>
-                      <div>
-                        <h4 className="text-sm font-semibold text-gray-900">{tx.description}</h4>
+                      <div className="min-w-0">
+                        <h4 className="text-sm font-semibold text-gray-900 break-words">{tx.description}</h4>
                         <p className="text-xs text-gray-500">
                           {tx.category} • {tx.date} • {tx.paymentMethod}
                         </p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-2 sm:gap-4 flex-shrink-0">
                       <div className="text-right">
                         <p
                           className={`text-sm font-bold ${
@@ -445,14 +445,14 @@ export default function BudgetTracker() {
 
       {/* Edit Budget Limit Modal */}
       {isBudgetModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-100">
+        <div className="modal-overlay">
+          <div className="modal-panel">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-bold text-gray-900">Set Monthly Budget Limit</h3>
               <button
                 onClick={() => setIsBudgetModalOpen(false)}
                 className="text-gray-400 hover:text-gray-600"
-              >
+               aria-label="Close">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -494,14 +494,14 @@ export default function BudgetTracker() {
 
       {/* Quick Add Transaction Modal */}
       {isAddTxModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-gray-100">
+        <div className="modal-overlay">
+          <div className="modal-panel">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-lg font-bold text-gray-900">Record Transaction</h3>
               <button
                 onClick={() => setIsAddTxModalOpen(false)}
                 className="text-gray-400 hover:text-gray-600"
-              >
+               aria-label="Close">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -546,7 +546,7 @@ export default function BudgetTracker() {
                   value={txForm.description}
                   onChange={(e) => setTxForm((f) => ({ ...f, description: e.target.value }))}
                   placeholder="e.g. Textbooks, Groceries, Tutoring"
-                  className="w-full border border-gray-300 rounded-lg p-2.5 text-sm text-gray-900 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                  className="w-full border border-gray-300 rounded-lg p-2.5 text-gray-900 focus:ring-2 focus:ring-blue-500 focus:outline-none"
                 />
               </div>
 
@@ -563,7 +563,7 @@ export default function BudgetTracker() {
                     value={txForm.amount}
                     onChange={(e) => setTxForm((f) => ({ ...f, amount: e.target.value }))}
                     placeholder="0.00"
-                    className="w-full border border-gray-300 rounded-lg p-2.5 text-sm text-gray-900 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    className="w-full border border-gray-300 rounded-lg p-2.5 text-gray-900 focus:ring-2 focus:ring-blue-500 focus:outline-none"
                   />
                 </div>
                 <div>
@@ -573,7 +573,7 @@ export default function BudgetTracker() {
                   <select
                     value={txForm.category}
                     onChange={(e) => setTxForm((f) => ({ ...f, category: e.target.value }))}
-                    className="w-full border border-gray-300 rounded-lg p-2.5 text-sm text-gray-900 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    className="w-full border border-gray-300 rounded-lg p-2.5 text-gray-900 focus:ring-2 focus:ring-blue-500 focus:outline-none"
                   >
                     <option value="Food">Food & Dining</option>
                     <option value="Transportation">Transportation</option>
@@ -596,7 +596,7 @@ export default function BudgetTracker() {
                     required
                     value={txForm.date}
                     onChange={(e) => setTxForm((f) => ({ ...f, date: e.target.value }))}
-                    className="w-full border border-gray-300 rounded-lg p-2.5 text-sm text-gray-900 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    className="w-full border border-gray-300 rounded-lg p-2.5 text-gray-900 focus:ring-2 focus:ring-blue-500 focus:outline-none"
                   />
                 </div>
                 <div>
@@ -606,7 +606,7 @@ export default function BudgetTracker() {
                   <select
                     value={txForm.paymentMethod}
                     onChange={(e) => setTxForm((f) => ({ ...f, paymentMethod: e.target.value }))}
-                    className="w-full border border-gray-300 rounded-lg p-2.5 text-sm text-gray-900 focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    className="w-full border border-gray-300 rounded-lg p-2.5 text-gray-900 focus:ring-2 focus:ring-blue-500 focus:outline-none"
                   >
                     <option value="Credit Card">Credit Card</option>
                     <option value="Debit Card">Debit Card</option>

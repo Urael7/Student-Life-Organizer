@@ -87,13 +87,13 @@ export default function SpendingAnalysisPage() {
     <div className="min-h-screen bg-gray-50 flex">
       <Sidebar />
 
-      <div className="flex-1">
+      <div className="flex-1 min-w-0">
         {/* Header */}
         <header className="page-header border-b border-gray-200 bg-white shadow-sm">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
             <div className="flex justify-between items-center">
               <div>
-                <h1 className="text-2xl font-bold text-gray-900">Spending Analysis</h1>
+                <h1 className="text-2xl font-bold break-words text-gray-900">Spending Analysis</h1>
                 <p className="text-sm text-gray-500 mt-1">
                   See where your money goes, by month and by category.
                 </p>
@@ -108,7 +108,7 @@ export default function SpendingAnalysisPage() {
                 </button>
                 <button
                   onClick={() => router.push('/profile')}
-                  className="w-10 h-10 rounded-full overflow-hidden shadow hover:scale-105 transition-transform"
+                  className="hidden sm:block flex-shrink-0 w-10 h-10 rounded-full overflow-hidden shadow hover:scale-105 transition-transform"
                 >
                   <img src={avatarSrc} alt="Profile" className="w-full h-full object-cover" />
                 </button>
@@ -117,11 +117,11 @@ export default function SpendingAnalysisPage() {
           </div>
         </header>
 
-        <main className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
+        <main className="max-w-7xl mx-auto py-6 sm:py-8 px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
           {error && <div className="card p-4 text-sm text-red-600">{error}</div>}
 
           {/* Time Range Selector */}
-          <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm flex items-center justify-between">
+          <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="text-base font-bold text-gray-900">Analysis Period</h2>
               <p className="text-xs text-gray-500">Applies to everything below, this month included</p>
@@ -136,13 +136,13 @@ export default function SpendingAnalysisPage() {
           </div>
 
           {/* Key Metrics */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6">
             <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm text-center">
               <div className="w-14 h-14 bg-blue-50 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-3">
                 <DollarSign className="w-7 h-7" />
               </div>
               <h3 className="text-sm font-medium text-gray-500 mb-1">Total Spending</h3>
-              <p className="text-2xl font-bold text-blue-600">ETB {totalSpending.toFixed(2)}</p>
+              <p className="text-2xl font-bold break-words text-blue-600">ETB {totalSpending.toFixed(2)}</p>
             </div>
 
             <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm text-center">
@@ -150,7 +150,7 @@ export default function SpendingAnalysisPage() {
                 <TrendingUp className="w-7 h-7" />
               </div>
               <h3 className="text-sm font-medium text-gray-500 mb-1">Average Monthly</h3>
-              <p className="text-2xl font-bold text-green-600">ETB {averageSpending.toFixed(2)}</p>
+              <p className="text-2xl font-bold break-words text-green-600">ETB {averageSpending.toFixed(2)}</p>
             </div>
 
             <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm text-center">
@@ -158,7 +158,7 @@ export default function SpendingAnalysisPage() {
                 <Target className="w-7 h-7" />
               </div>
               <h3 className="text-sm font-medium text-gray-500 mb-1">Budget Usage</h3>
-              <p className="text-2xl font-bold text-purple-600">{periodBudget > 0 ? `${budgetUsage.toFixed(1)}%` : 'N/A'}</p>
+              <p className="text-2xl font-bold break-words text-purple-600">{periodBudget > 0 ? `${budgetUsage.toFixed(1)}%` : 'N/A'}</p>
             </div>
 
             <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm text-center">
@@ -179,7 +179,7 @@ export default function SpendingAnalysisPage() {
           {/* Charts Section */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
             {/* Monthly Trend */}
-            <div className="bg-white p-6 sm:p-8 rounded-xl border border-gray-100 shadow-sm">
+            <div className="bg-white p-5 sm:p-8 rounded-xl border border-gray-100 shadow-sm">
               <h2 className="text-lg font-bold text-gray-900 mb-6 flex items-center gap-2">
                 <BarChart3 className="w-5 h-5 text-blue-600" />
                 Monthly Spending Trend
@@ -190,7 +190,7 @@ export default function SpendingAnalysisPage() {
                   const change = changeFrom(index)
                   return (
                   <div key={month.month} className="space-y-2">
-                    <div className="flex justify-between items-center text-sm">
+                    <div className="flex flex-wrap justify-between items-center gap-x-4 gap-y-1 text-sm">
                       <span className="font-semibold text-gray-800">{formatMonth(month.month)}</span>
                       <div className="flex items-center gap-3">
                         <span className="font-bold text-gray-900">
@@ -221,7 +221,7 @@ export default function SpendingAnalysisPage() {
             </div>
 
             {/* Category Breakdown */}
-            <div className="bg-white p-6 sm:p-8 rounded-xl border border-gray-100 shadow-sm">
+            <div className="bg-white p-5 sm:p-8 rounded-xl border border-gray-100 shadow-sm">
               <h2 className="text-lg font-bold text-gray-900 mb-6 flex items-center gap-2">
                 <PieChart className="w-5 h-5 text-purple-600" />
                 Category Breakdown

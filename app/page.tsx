@@ -13,7 +13,7 @@ export default function WelcomePage() {
   const swiperRef = useRef<SwiperInstance | null>(null)
 
   return (
-    <div className="h-screen w-full flex items-center justify-center bg-gray-100">
+    <div className="h-dvh w-full flex items-center justify-center bg-gray-100">
       <Swiper
         modules={[Pagination, Navigation]}
         pagination={{ clickable: true }}
@@ -22,7 +22,7 @@ export default function WelcomePage() {
         onSwiper={(swiper) => {
           swiperRef.current = swiper
         }}
-        className="w-full max-w-3xl h-[90vh] rounded-2xl overflow-hidden shadow-lg"
+        className="w-full max-w-3xl h-full sm:h-[90dvh] sm:rounded-2xl overflow-hidden shadow-lg"
       >
         {/* Slide 1 */}
         <SwiperSlide>
@@ -30,7 +30,7 @@ export default function WelcomePage() {
             className="h-full w-full bg-cover bg-center flex flex-col justify-between"
             style={{ backgroundImage: "url('/image4.jpg')" }}
           >
-            <div className="bg-white/80 text-center py-8 mt-auto">
+            <div className="bg-white/80 text-center px-12 pt-6 pb-10 sm:py-8 mt-auto">
               <h2 className="text-2xl font-bold">Welcome to UniMate</h2>
               <p className="mt-2 text-gray-600">Better way to learn is calling You!</p>
               <button
@@ -49,7 +49,7 @@ export default function WelcomePage() {
             className="h-full w-full bg-cover bg-center flex flex-col justify-between"
             style={{ backgroundImage: "url('/image5.jpg')" }}
           >
-            <div className="bg-white/80 text-center py-8 mt-auto">
+            <div className="bg-white/80 text-center px-12 pt-6 pb-10 sm:py-8 mt-auto">
               <h2 className="text-2xl font-bold">Now!</h2>
               <p className="mt-2 text-gray-600">
                 Find Yourself by Doing whatever You Do!
@@ -70,7 +70,7 @@ export default function WelcomePage() {
             className="h-full w-full bg-cover bg-center flex flex-col justify-between"
             style={{ backgroundImage: "url('/image7.jfif')" }}
           >
-            <div className="bg-white/80 text-center py-8 mt-auto">
+            <div className="bg-white/80 text-center px-12 pt-6 pb-10 sm:py-8 mt-auto">
               <h2 className="text-2xl font-bold">
                 Master Your University Journey with UniMate
               </h2>

@@ -108,7 +108,7 @@ export default function NotificationsPage() {
     <div className="min-h-screen bg-gray-50 flex">
       <Sidebar />
       
-      <div className="flex-1">
+      <div className="flex-1 min-w-0">
         {/* Header */}
         <header className="page-header">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -120,7 +120,7 @@ export default function NotificationsPage() {
               <div className="flex items-center space-x-4">
                 <button
                   onClick={handleProfileClick}
-                  className="w-12 h-12 rounded-full overflow-hidden shadow-lg hover:scale-110 transition-transform duration-200 cursor-pointer"
+                  className="hidden sm:block flex-shrink-0 w-12 h-12 rounded-full overflow-hidden shadow-lg hover:scale-110 transition-transform duration-200 cursor-pointer"
                 >
                   <img
                     src={avatarSrc}
@@ -133,12 +133,12 @@ export default function NotificationsPage() {
           </div>
         </header>
 
-        <main className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
+        <main className="max-w-7xl mx-auto py-6 sm:py-8 px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
           {error && <div className="card p-4 text-sm text-red-600">{error}</div>}
 
           {/* Quick Stats */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-fade-in-up">
-            <div className="card p-6 text-center hover-lift">
+          <div className="stat-grid md:grid-cols-3 animate-fade-in-up">
+            <div className="card p-5 sm:p-6 text-center hover-lift">
               <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <Bell className="w-8 h-8 text-blue-600" />
               </div>
@@ -146,7 +146,7 @@ export default function NotificationsPage() {
               <p className="text-3xl font-bold text-blue-600">{totalCount}</p>
             </div>
             
-            <div className="card p-6 text-center hover-lift">
+            <div className="card p-5 sm:p-6 text-center hover-lift">
               <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <AlertCircle className="w-8 h-8 text-red-600" />
               </div>
@@ -154,7 +154,7 @@ export default function NotificationsPage() {
               <p className="text-3xl font-bold text-red-600">{unreadCount}</p>
             </div>
             
-            <div className="card p-6 text-center hover-lift">
+            <div className="card p-5 sm:p-6 text-center hover-lift">
               <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <CheckCircle className="w-8 h-8 text-green-600" />
               </div>
@@ -164,7 +164,7 @@ export default function NotificationsPage() {
           </div>
 
           {/* Search + Filters */}
-          <div className="card p-6 animate-slide-in-left">
+          <div className="card p-5 sm:p-6 animate-slide-in-left">
             <div className="flex flex-col lg:flex-row gap-4 lg:items-center lg:justify-between">
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-3 text-gray-400 w-5 h-5" />
@@ -176,7 +176,7 @@ export default function NotificationsPage() {
                   className="input-field pl-10"
                 />
               </div>
-              <div className="flex flex-wrap gap-3">
+              <div className="grid grid-cols-2 gap-3 lg:flex [&>:last-child:nth-child(odd)]:col-span-2">
                 <select
                   value={typeFilter}
                   onChange={(e) => setTypeFilter(e.target.value)}
@@ -214,16 +214,16 @@ export default function NotificationsPage() {
             {filteredNotifications.map((notification, index) => (
               <div
                 key={notification._id}
-                className={`card p-6 hover-lift ${!notification.read ? 'border-l-4 border-l-blue-500 bg-blue-50' : ''}`}
+                className={`card p-5 sm:p-6 hover-lift ${!notification.read ? 'border-l-4 border-l-blue-500 bg-blue-50' : ''}`}
                 style={{ animationDelay: `${index * 100}ms` }}
               >
                 <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-                  <div className="flex-1">
+                  <div className="flex-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-3 mb-3">
                       <div className={`p-2 rounded-lg ${getTypeColor(notification.type)}`}>
                         {getTypeIcon(notification.type)}
                       </div>
-                      <h3 className="text-lg font-semibold text-gray-900">{notification.title}</h3>
+                      <h3 className="min-w-0 break-words text-lg font-semibold text-gray-900">{notification.title}</h3>
                       <span className={`px-3 py-1 text-sm font-medium rounded-full border ${getTypeColor(notification.type)}`}>
                         {notification.type}
                       </span>
@@ -269,7 +269,7 @@ export default function NotificationsPage() {
 
           {/* Empty State */}
           {isLoading && (
-            <div className="card p-8 text-center text-gray-600">Loading notifications...</div>
+            <div className="card p-5 sm:p-8 text-center text-gray-600">Loading notifications...</div>
           )}
           {!isLoading && filteredNotifications.length === 0 && (
             <div className="text-center py-16 animate-fade-in-up">

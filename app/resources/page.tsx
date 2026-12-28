@@ -141,7 +141,7 @@ const ResourcesPage: React.FC = () => {
     <div className="min-h-screen bg-gray-50 flex">
       <Sidebar />
       
-      <div className="flex-1">
+      <div className="flex-1 min-w-0">
         {/* Header */}
         <header className="page-header">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -153,7 +153,7 @@ const ResourcesPage: React.FC = () => {
               <div className="flex items-center space-x-4">
                 <button
                   onClick={handleProfileClick}
-                  className="w-12 h-12 rounded-full overflow-hidden shadow-lg hover:scale-110 transition-transform duration-200 cursor-pointer"
+                  className="hidden sm:block flex-shrink-0 w-12 h-12 rounded-full overflow-hidden shadow-lg hover:scale-110 transition-transform duration-200 cursor-pointer"
                 >
                   <img
                     src={avatarSrc}
@@ -164,20 +164,21 @@ const ResourcesPage: React.FC = () => {
                 <button
                   className="btn-primary flex items-center gap-2"
                   onClick={() => router.push('/resources/upload')}
+                  aria-label="Upload resource"
                 >
                   <Upload className="w-4 h-4" />
-                  Upload Resource
+                  <span className="hidden text-inherit min-[360px]:inline">Upload</span>
                 </button>
               </div>
             </div>
           </div>
         </header>
 
-        <main className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
+        <main className="max-w-7xl mx-auto py-6 sm:py-8 px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
           {error && <div className="card p-4 text-sm text-red-600">{error}</div>}
 
           {/* Search + Filters */}
-          <div className="card p-6 animate-slide-in-left">
+          <div className="card p-5 sm:p-6 animate-slide-in-left">
             <div className="flex flex-col lg:flex-row gap-4 lg:items-center lg:justify-between">
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-3 text-gray-400 w-5 h-5" />
@@ -189,7 +190,7 @@ const ResourcesPage: React.FC = () => {
                   className="input-field pl-10"
                 />
               </div>
-              <div className="flex flex-wrap gap-3">
+              <div className="grid grid-cols-2 gap-3 lg:flex [&>:last-child:nth-child(odd)]:col-span-2">
                 <select
                   value={selectedSubject}
                   onChange={(e) => setSelectedSubject(e.target.value)}
@@ -221,7 +222,7 @@ const ResourcesPage: React.FC = () => {
 
           {/* Resources List */}
           {isLoading ? (
-            <div className="card p-8 text-center text-gray-600">Loading resources...</div>
+            <div className="card p-5 sm:p-8 text-center text-gray-600">Loading resources...</div>
           ) : (
             <div className="space-y-4 animate-fade-in-up">
               {filteredResources.map((resource, index) => {
@@ -229,22 +230,22 @@ const ResourcesPage: React.FC = () => {
                 return (
                   <div
                     key={resource._id}
-                    className="card p-6 hover-lift"
+                    className="card p-5 sm:p-6 hover-lift"
                     style={{ animationDelay: `${index * 100}ms` }}
                   >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-4 flex-1">
+                    <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                      <div className="flex items-start gap-4 flex-1 min-w-0">
                         <div className="p-3 bg-gray-50 rounded-lg">
                           {getFileIcon(ext)}
                         </div>
-                        <div className="flex-1">
-                          <div className="flex items-center gap-3 mb-2">
-                            <h3 className="text-lg font-semibold text-gray-900">{resource.title}</h3>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-3 mb-2">
+                            <h3 className="min-w-0 break-words text-lg font-semibold text-gray-900">{resource.title}</h3>
                             <span className={`px-3 py-1 text-xs font-medium rounded-full border ${getFileTypeColor(ext)}`}>
                               {ext.toUpperCase()}
                             </span>
                           </div>
-                          <div className="flex items-center gap-4 text-sm text-gray-600">
+                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-600">
                             <div className="flex items-center gap-2">
                               <User className="w-4 h-4" />
                               <span>
@@ -266,8 +267,8 @@ const ResourcesPage: React.FC = () => {
                           </div>
                         </div>
                       </div>
-                      <div className="flex items-center gap-3">
-                        <div className="text-center">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2 md:block md:text-center">
                           <p className="text-sm text-gray-600">Downloads</p>
                           <p className="font-semibold text-gray-900">{resource.downloads}</p>
                         </div>
@@ -322,8 +323,8 @@ const ResourcesPage: React.FC = () => {
 
           {/* Quick Stats */}
           {!isLoading && (
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6 animate-fade-in-up">
-              <div className="card p-6 text-center hover-lift">
+            <div className="stat-grid md:grid-cols-4 animate-fade-in-up">
+              <div className="card p-5 sm:p-6 text-center hover-lift">
                 <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
                   <FolderOpen className="w-8 h-8 text-blue-600" />
                 </div>
@@ -331,7 +332,7 @@ const ResourcesPage: React.FC = () => {
                 <p className="text-3xl font-bold text-blue-600">{totalResources}</p>
               </div>
               
-              <div className="card p-6 text-center hover-lift">
+              <div className="card p-5 sm:p-6 text-center hover-lift">
                 <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
                   <Download className="w-8 h-8 text-green-600" />
                 </div>
@@ -339,7 +340,7 @@ const ResourcesPage: React.FC = () => {
                 <p className="text-3xl font-bold text-green-600">{totalDownloads}</p>
               </div>
               
-              <div className="card p-6 text-center hover-lift">
+              <div className="card p-5 sm:p-6 text-center hover-lift">
                 <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
                   <User className="w-8 h-8 text-purple-600" />
                 </div>
@@ -347,7 +348,7 @@ const ResourcesPage: React.FC = () => {
                 <p className="text-3xl font-bold text-purple-600">{contributorCount}</p>
               </div>
               
-              <div className="card p-6 text-center hover-lift">
+              <div className="card p-5 sm:p-6 text-center hover-lift">
                 <div className="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4">
                   <FileText className="w-8 h-8 text-orange-600" />
                 </div>

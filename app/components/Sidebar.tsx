@@ -57,8 +57,8 @@ export default function Sidebar({ className = '' }: SidebarProps) {
         </div>
       </button>
 
-      <div className={`fixed top-0 left-0 h-full w-64 bg-white shadow-xl transform transition-transform duration-300 ease-in-out z-40 ${isOpen ? 'translate-x-0' : '-translate-x-full'} ${className}`}>
-        <div className="flex flex-col h-full">
+      <div className={`fixed top-0 left-0 h-dvh w-64 max-w-[85vw] bg-white shadow-xl transform transition-transform duration-300 ease-in-out z-40 ${isOpen ? 'translate-x-0' : '-translate-x-full'} ${className}`}>
+        <div className="flex flex-col h-full overflow-y-auto overscroll-contain">
           <div className="p-6 border-b border-gray-200">
             <div className="flex flex-col items-center">
               <button
@@ -72,7 +72,7 @@ export default function Sidebar({ className = '' }: SidebarProps) {
                   className="w-full h-full object-cover"
                 />
               </button>
-              <h2 className="text-lg font-semibold text-gray-900">{user?.name || 'Loading...'}</h2>
+              <h2 className="text-lg font-semibold text-gray-900 text-center break-words">{user?.name || 'Loading...'}</h2>
               <p className="text-sm text-gray-600">{user?.major || ''}</p>
             </div>
           </div>
@@ -105,7 +105,7 @@ export default function Sidebar({ className = '' }: SidebarProps) {
                 router.push('/logout');
                 closeSidebar();
               }}
-              className="flex items-center w-full text-left text-red-600 hover:text-red-700"
+              className="flex items-center w-full py-2 text-left text-red-600 hover:text-red-700"
             >
               <LogOut className="w-5 h-5 mr-3 text-red-600" />
               Logout
