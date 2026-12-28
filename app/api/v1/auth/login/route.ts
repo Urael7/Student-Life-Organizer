@@ -1,75 +1,27 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
-import { connectDB } from '@/lib/db';
-import { seedDatabase } from '@/lib/seed';
-import { User, IUser } from '@/lib/models/User';
+import { setSession } from '@/lib/auth';
+import { DEMO_EMAIL, DEMO_MODE } from '@/lib/config';
+import { User } from '@/lib/models/User';
+import { HttpError, publicRoute, readJson } from '@/lib/server/http';
+import { clientIp, rateLimit } from '@/lib/server/rateLimit';
+import { serializeUser } from '@/lib/server/serializers';
+import { loginSchema } from '@/lib/validation';
 
-function createToken(user: IUser) {
-  return jwt.sign(
-    { id: user._id.toString(), email: user.email, name: user.name },
-    process.env.JWT_SECRET!,
-    { expiresIn: (process.env.JWT_EXPIRES_IN || '7d') as any }
-  );
-}
+// Compared against when no account matches, so both cases take the same time.
+const UNUSED_HASH = bcrypt.hashSync('no account has this password', 10);
 
-function cookieOptions() {
-  return {
-    httpOnly: true,
-    secure: process.env.COOKIE_SECURE === 'true',
-    sameSite: 'lax' as const,
-    path: '/',
-    maxAge: 7 * 24 * 60 * 60,
-  };
-}
+export const POST = publicRoute(async (request) => {
+  const { email, password, remember } = await readJson(request, loginSchema);
+  const ip = clientIp(request);
+  await rateLimit(`login:${ip}`, 60, 15);
+  await rateLimit(`login:${ip}:${email}`, 10, 15);
 
-function publicUser(user: IUser) {
-  return {
-    id: user._id.toString(),
-    name: user.name,
-    email: user.email,
-    phone: user.phone,
-    major: user.major,
-    year: user.year,
-    studentId: user.studentId,
-    bio: user.bio,
-    address: user.address,
-    dateOfBirth: user.dateOfBirth,
-    avatarUrl: user.avatarUrl,
-    theme: user.theme,
-  };
-}
+  const user = await User.findOne({ email });
+  const matches = await bcrypt.compare(password, user?.passwordHash ?? UNUSED_HASH);
+  // The demo password is public, so that account only works in demo mode.
+  const isBlockedDemo = email === DEMO_EMAIL && !DEMO_MODE;
+  if (!user || !matches || isBlockedDemo) throw new HttpError(401, 'Invalid credentials');
 
-export async function POST(request: NextRequest) {
-  await connectDB();
-  await seedDatabase();
-
-  try {
-    const { email, password } = await request.json();
-
-    if (!email || !password) {
-      return NextResponse.json(
-        { message: 'Email and password are required' },
-        { status: 400 }
-      );
-    }
-
-    const user = await User.findOne({ email: email.toLowerCase() });
-    if (!user) {
-      return NextResponse.json({ message: 'Invalid credentials' }, { status: 401 });
-    }
-
-    const passwordMatches = await bcrypt.compare(password, user.passwordHash);
-    if (!passwordMatches) {
-      return NextResponse.json({ message: 'Invalid credentials' }, { status: 401 });
-    }
-
-    const token = createToken(user);
-    const response = NextResponse.json({ user: publicUser(user), token });
-    response.cookies.set('authToken', token, cookieOptions());
-    return response;
-  } catch (error) {
-    console.error('Login error:', error);
-    return NextResponse.json({ message: 'Internal server error' }, { status: 500 });
-  }
-}
+  return setSession(NextResponse.json({ user: serializeUser(user) }), user, remember);
+});

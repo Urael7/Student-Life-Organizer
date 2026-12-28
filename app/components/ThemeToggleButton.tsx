@@ -1,10 +1,20 @@
 'use client'
 
 import { Moon, Sun } from 'lucide-react'
+import { saveTheme } from '@/lib/api'
 import { useTheme } from './ThemeProvider'
+import { useUser } from './UserProvider'
 
 export default function ThemeToggleButton() {
-  const { theme, toggleTheme } = useTheme()
+  const { theme, setTheme } = useTheme()
+  const { user } = useUser()
+
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark'
+    setTheme(next)
+    // The choice already applies on this device, so a failed save is harmless.
+    if (user) saveTheme(next).catch(() => {})
+  }
 
   return (
     <button

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { useAppData } from './AppDataProvider';
 import { useUser } from './UserProvider';
 import { LayoutDashboard, Calendar, BookOpen, ClipboardList, Wallet, Bell, FolderOpen, User, LogOut } from 'lucide-react';
 
@@ -15,6 +16,8 @@ export default function Sidebar({ className = '' }: SidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, avatarSrc } = useUser();
+  const { stats } = useAppData();
+  const unread = stats?.counts.unreadNotifications ?? 0;
 
   const navigationItems = [
     { name: 'Dashboard', href: '/dashboard', icon: <LayoutDashboard className="w-5 h-5 text-gray-500" /> },
@@ -62,7 +65,7 @@ export default function Sidebar({ className = '' }: SidebarProps) {
                 onClick={handleProfileClick}
                 className="w-20 h-20 rounded-full overflow-hidden shadow-lg hover:scale-110 transition-transform duration-200 mb-4 cursor-pointer"
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
+                { }
                 <img
                   src={avatarSrc}
                   alt="Profile"
@@ -85,6 +88,11 @@ export default function Sidebar({ className = '' }: SidebarProps) {
                   >
                     <span className="mr-3">{item.icon}</span>
                     {item.name}
+                    {item.href === '/Notifications' && unread > 0 && (
+                      <span className="ml-auto rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white">
+                        {unread}
+                      </span>
+                    )}
                   </Link>
                 </li>
               ))}

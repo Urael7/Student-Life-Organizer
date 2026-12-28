@@ -12,12 +12,9 @@ const compat = new FlatCompat({
 const eslintConfig = [
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   {
-    files: ["backend/**/*.js"],
-    languageOptions: {
-      sourceType: "commonjs",
-    },
     rules: {
-      "@typescript-eslint/no-require-imports": "off",
+      // Avatars come from an authenticated API route, which next/image cannot optimize.
+      "@next/next/no-img-element": "off",
     },
   },
   {

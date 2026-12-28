@@ -1,9 +1,9 @@
 "use client";
 import React, { useState, useEffect } from 'react';
 import Sidebar from '../components/Sidebar';
-import { Search, Upload, FileText, FileImage, FileVideo, Download, Eye, Trash2, FolderOpen, Calendar, User } from 'lucide-react';
+import { Search, Upload, FileText, FileImage, FileVideo, Download, Trash2, FolderOpen, Calendar, User } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { getResources, deleteResource, downloadResourceFile, Resource } from '@/lib/api';
+import { getResources, deleteResource, downloadResourceFile, errorMessage, Resource } from '@/lib/api';
 import { useUser } from '../components/UserProvider';
 import { useAppData } from '../components/AppDataProvider';
 
@@ -24,7 +24,7 @@ const ResourcesPage: React.FC = () => {
       const data = await getResources();
       setResources(data);
     } catch (err) {
-      setError('Failed to fetch resources');
+      setError(errorMessage(err, 'Failed to fetch resources'));
     } finally {
       setIsLoading(false);
     }
@@ -45,7 +45,7 @@ const ResourcesPage: React.FC = () => {
       setResources(prev => prev.map(r => r._id === id ? { ...r, downloads: r.downloads + 1 } : r));
       refreshStats();
     } catch (err) {
-      setError('Failed to download resource');
+      setError(errorMessage(err, 'Failed to download resource'));
     }
   };
 
@@ -56,7 +56,7 @@ const ResourcesPage: React.FC = () => {
       setResources(prev => prev.filter(r => r._id !== id));
       refreshStats();
     } catch (err) {
-      setError('Failed to delete resource');
+      setError(errorMessage(err, 'Failed to delete resource'));
     }
   };
 
@@ -76,8 +76,6 @@ const ResourcesPage: React.FC = () => {
     const matchesSearch = resource.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          (resource.originalName && resource.originalName.toLowerCase().includes(searchTerm.toLowerCase()));
     
-    // In backend, subject can map to courseCode or category
-    const subjectName = resource.courseCode || resource.category;
     const matchesSubject = selectedSubject === 'All Subjects' || 
                            resource.courseCode === selectedSubject || 
                            resource.category === selectedSubject;

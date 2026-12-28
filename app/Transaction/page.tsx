@@ -2,7 +2,7 @@
 
 import Sidebar from '../components/Sidebar'
 import { useEffect, useState } from 'react'
-import { Search, Filter, Plus, Download, Eye, Edit, Trash2, Calendar, DollarSign, TrendingUp, TrendingDown, CreditCard, Wallet, Banknote, RefreshCw } from 'lucide-react'
+import { Search, Plus, Eye, Edit, Trash2, Calendar, DollarSign, TrendingUp, TrendingDown, CreditCard, Wallet, Banknote } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useUser } from '../components/UserProvider'
 import {
@@ -10,8 +10,11 @@ import {
   createTransaction,
   updateTransaction,
   deleteTransaction as apiDeleteTransaction,
+  errorMessage,
   ApiTransaction,
 } from '@/lib/api'
+import { todayIn } from '@/lib/dates'
+import { sumOf } from '@/lib/finance'
 
 type Transaction = {
   id: string
@@ -48,6 +51,7 @@ export default function TransactionPage() {
   const [statusFilter, setStatusFilter] = useState('All Status')
   const [dateRange, setDateRange] = useState('All Time')
   const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState('')
 
   const handleProfileClick = () => {
     router.push('/profile');
@@ -61,7 +65,7 @@ export default function TransactionPage() {
       const data = await getTransactions()
       setTransactions(data.map(toLocalTx))
     } catch (err) {
-      console.error('Failed to load transactions:', err)
+      setError(errorMessage(err, 'Failed to load transactions'))
     } finally {
       setIsLoading(false)
     }
@@ -80,7 +84,7 @@ export default function TransactionPage() {
     amount: 0,
     type: 'income' as 'income' | 'expense',
     category: '',
-    date: new Date().toISOString().split('T')[0],
+    date: todayIn(),
     status: 'completed' as 'completed' | 'pending' | 'failed',
     paymentMethod: '',
     reference: '',
@@ -111,14 +115,14 @@ export default function TransactionPage() {
         amount: 0,
         type: 'income',
         category: '',
-        date: new Date().toISOString().split('T')[0],
+        date: todayIn(),
         status: 'completed',
         paymentMethod: '',
         reference: '',
       })
       setIsAddModalOpen(false)
     } catch (err) {
-      console.error('Failed to add transaction:', err)
+      setError(errorMessage(err, 'Failed to add transaction'))
     }
   }
 
@@ -147,7 +151,7 @@ export default function TransactionPage() {
       setIsEditModalOpen(false)
       setSelectedTransaction(null)
     } catch (err) {
-      console.error('Failed to update transaction:', err)
+      setError(errorMessage(err, 'Failed to update transaction'))
     }
   }
 
@@ -189,7 +193,7 @@ export default function TransactionPage() {
       await apiDeleteTransaction(id)
       setTransactions(transactions.filter(transaction => transaction.id !== id))
     } catch (err) {
-      console.error('Failed to delete transaction:', err)
+      setError(errorMessage(err, 'Failed to delete transaction'))
     }
   }
 
@@ -235,8 +239,8 @@ export default function TransactionPage() {
 
   const categories = ['All Categories', ...new Set(transactions.map(t => t.category))]
 
-  const totalIncome = transactions.filter(t => t.type === 'income').reduce((sum, t) => sum + t.amount, 0)
-  const totalExpenses = transactions.filter(t => t.type === 'expense').reduce((sum, t) => sum + t.amount, 0)
+  const totalIncome = sumOf(transactions, 'income')
+  const totalExpenses = sumOf(transactions, 'expense')
   const netAmount = totalIncome - totalExpenses
   const completedTransactions = transactions.filter(t => t.status === 'completed').length
 
@@ -270,6 +274,9 @@ export default function TransactionPage() {
         </header>
 
         <main className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
+          {error && <div className="card p-4 text-sm text-red-600">{error}</div>}
+          {isLoading && <div className="card p-8 text-center text-gray-600">Loading transactions...</div>}
+
           {/* Quick Stats */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6 animate-fade-in-up">
             <div className="card p-6 text-center hover-lift">

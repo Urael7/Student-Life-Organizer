@@ -1,33 +1,30 @@
 'use client';
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from '@/lib/api';
+import { useUser } from '../components/UserProvider';
 
 export default function LogoutPage() {
   const router = useRouter();
-  const [loading, setLoading] = useState(false);
+  const { setUser } = useUser();
   const [loggedOut, setLoggedOut] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleLogout = async () => {
-    setLoading(true);
-
+  const logout = useCallback(async () => {
+    setError('');
     try {
       await api.post('/auth/logout');
-    } finally {
-      if (typeof window !== 'undefined') {
-        window.sessionStorage.removeItem('authToken');
-      }
-      setTimeout(() => {
-        setLoading(false);
-        setLoggedOut(true);
-      }, 1000);
+      setUser(null);
+      setLoggedOut(true);
+    } catch {
+      setError('Could not log you out. Check your connection and try again.');
     }
-  };
+  }, [setUser]);
 
   useEffect(() => {
-    handleLogout();
-  }, []);
+    logout();
+  }, [logout]);
 
   return (
     <div className="flex items-center justify-center min-h-screen bg-gray-50">
@@ -49,15 +46,23 @@ export default function LogoutPage() {
           </svg>
         </div>
 
-        {!loggedOut ? (
+        {error ? (
+          <>
+            <p className="text-red-600">{error}</p>
+            <button
+              className="mt-6 w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg"
+              onClick={logout}
+            >
+              Try Again
+            </button>
+          </>
+        ) : !loggedOut ? (
           <>
             <h2 className="text-xl font-semibold text-gray-800">
               Logging you out...
             </h2>
             <p className="mt-2 text-gray-500">Please wait a moment</p>
-            {loading && (
-              <div className="mt-4 animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
-            )}
+            <div className="mt-4 animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto"></div>
           </>
         ) : (
           <>
@@ -69,15 +74,9 @@ export default function LogoutPage() {
             <div className="mt-6 flex flex-col gap-3">
               <button
                 className="w-full bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg"
-                onClick={() => router.push("/")}
+                onClick={() => router.push("/login")}
               >
                 Back to Login
-              </button>
-              <button
-                className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 py-2 rounded-lg"
-                onClick={() => router.push("/dashboard")}
-              >
-                Go to Dashboard
               </button>
             </div>
           </>

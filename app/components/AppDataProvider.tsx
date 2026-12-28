@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { DashboardSummary, getDashboardSummary } from '@/lib/api';
+import { PUBLIC_PATHS } from '@/lib/publicPaths';
 
 interface AppDataContextValue {
   stats: DashboardSummary | null;
@@ -11,8 +12,6 @@ interface AppDataContextValue {
 }
 
 const AppDataContext = createContext<AppDataContextValue | null>(null);
-
-const PUBLIC_PATHS = ['/', '/login', '/signup', '/logout'];
 
 export function AppDataProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -30,6 +29,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (PUBLIC_PATHS.includes(pathname)) {
+      setStats(null);
       setIsLoading(false);
       return;
     }

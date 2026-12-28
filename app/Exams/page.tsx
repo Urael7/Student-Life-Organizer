@@ -2,9 +2,10 @@
 
 import Sidebar from '../components/Sidebar'
 import { useState, useEffect } from 'react'
-import { Calendar, Clock, MapPin, BookOpen, AlertCircle, CheckCircle, XCircle, Search, Plus } from 'lucide-react'
+import { Calendar, Clock, MapPin, BookOpen, AlertCircle, CheckCircle, XCircle, Search, Plus, Trash2 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { getExams, createExam, updateExam, deleteExam, Exam } from '@/lib/api'
+import { getExams, createExam, updateExam, deleteExam, errorMessage, Exam } from '@/lib/api'
+import { daysUntil } from '@/lib/dates'
 import { useUser } from '../components/UserProvider'
 import { useAppData } from '../components/AppDataProvider'
 
@@ -28,7 +29,7 @@ export default function ExamsPage() {
       const data = await getExams();
       setExams(data);
     } catch (err) {
-      setError('Failed to fetch exams');
+      setError(errorMessage(err, 'Failed to fetch exams'));
     } finally {
       setIsLoading(false);
     }
@@ -64,7 +65,7 @@ export default function ExamsPage() {
       setIsAddModalOpen(false)
       refreshStats()
     } catch (err) {
-      setError('Failed to add exam')
+      setError(errorMessage(err, 'Failed to add exam'));
     }
   }
 
@@ -74,7 +75,18 @@ export default function ExamsPage() {
       setExams(exams.map(e => e._id === id ? updated : e))
       refreshStats()
     } catch (err) {
-      setError('Failed to update exam status')
+      setError(errorMessage(err, 'Failed to update exam status'));
+    }
+  }
+
+  const handleDelete = async (exam: Exam) => {
+    if (!window.confirm(`Delete "${exam.title}"?`)) return
+    try {
+      await deleteExam(exam._id)
+      setExams(prev => prev.filter(e => e._id !== exam._id))
+      refreshStats()
+    } catch (err) {
+      setError(errorMessage(err, 'Failed to delete exam'))
     }
   }
 
@@ -120,20 +132,8 @@ export default function ExamsPage() {
   let nextExamText = 'N/A'
   if (upcomingExams.length > 0) {
     const sorted = [...upcomingExams].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
-    const nextDate = new Date(sorted[0].date)
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-    nextDate.setHours(0, 0, 0, 0)
-    const daysDiff = Math.ceil((nextDate.getTime() - today.getTime()) / 86400000)
-    if (daysDiff < 0) {
-      nextExamText = 'Passed'
-    } else if (daysDiff === 0) {
-      nextExamText = 'Today'
-    } else if (daysDiff === 1) {
-      nextExamText = 'Tomorrow'
-    } else {
-      nextExamText = `${daysDiff} days`
-    }
+    const days = daysUntil(sorted[0].date)
+    nextExamText = days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `${days} days`
   }
 
   return (
@@ -147,7 +147,7 @@ export default function ExamsPage() {
             <div className="flex justify-between items-center">
               <div className="animate-fade-in-up">
                 <h1 className="page-title">Exams</h1>
-                <p className="page-subtitle mt-1">Track your upcoming exams and view past results.</p>
+                <p className="page-subtitle mt-1">Track your upcoming and past exams.</p>
               </div>
               <div className="flex items-center space-x-4">
                 <button
@@ -241,15 +241,18 @@ export default function ExamsPage() {
               </h2>
              
               <div className="space-y-4">
+                {!filteredExams.some(exam => exam.status === 'Upcoming') && (
+                  <p className="text-gray-500">No upcoming exams.</p>
+                )}
                 {filteredExams.filter(exam => exam.status === 'Upcoming').sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()).map((exam, index) => (
                   <div
                     key={exam._id}
                     className="p-6 border border-gray-200 rounded-lg hover-lift"
                     style={{ animationDelay: `${index * 100}ms` }}
                   >
-                    <div className="flex items-start justify-between">
+                    <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                       <div className="flex-1">
-                        <div className="flex items-center gap-3 mb-3">
+                        <div className="flex flex-wrap items-center gap-3 mb-3">
                           <h3 className="text-xl font-semibold text-gray-900">{exam.title}</h3>
                           <span className={`px-3 py-1 text-sm font-medium rounded-full border ${getPriorityColor(exam.priority)}`}>
                             {exam.priority} Priority
@@ -278,16 +281,20 @@ export default function ExamsPage() {
                           </div>
                         </div>
                       </div>
-                      <div className="flex items-center gap-3 ml-6">
-                        <button className="p-2 rounded-lg bg-blue-100 text-blue-600 hover:bg-blue-200 transition-colors duration-200" title="View details">
-                          <BookOpen className="w-5 h-5" />
-                        </button>
+                      <div className="flex items-center gap-3 md:ml-6">
                         <button 
                           onClick={() => handleMarkAsCompleted(exam._id)}
                           className="p-2 rounded-lg bg-green-100 text-green-600 hover:bg-green-200 transition-colors duration-200" 
                           title="Mark as completed"
                         >
                           <CheckCircle className="w-5 h-5" />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(exam)}
+                          className="p-2 rounded-lg bg-red-100 text-red-600 hover:bg-red-200 transition-colors duration-200"
+                          title="Delete exam"
+                        >
+                          <Trash2 className="w-5 h-5" />
                         </button>
                       </div>
                     </div>
@@ -297,24 +304,27 @@ export default function ExamsPage() {
             </div>
           )}
 
-          {/* Completed Exams */}
+          {/* Past Exams */}
           {!isLoading && (
             <div className="card p-8 animate-slide-in-left">
               <h2 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
                 <CheckCircle className="w-6 h-6 text-green-600" />
-                Completed Exams
+                Past Exams
               </h2>
              
               <div className="space-y-4">
-                {filteredExams.filter(exam => exam.status === 'Completed').sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).map((exam, index) => (
+                {!filteredExams.some(exam => exam.status !== 'Upcoming') && (
+                  <p className="text-gray-500">No past exams.</p>
+                )}
+                {filteredExams.filter(exam => exam.status !== 'Upcoming').sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).map((exam, index) => (
                   <div
                     key={exam._id}
                     className="p-6 border border-gray-200 rounded-lg hover-lift"
                     style={{ animationDelay: `${index * 100}ms` }}
                   >
-                    <div className="flex items-start justify-between">
+                    <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                       <div className="flex-1">
-                        <div className="flex items-center gap-3 mb-3">
+                        <div className="flex flex-wrap items-center gap-3 mb-3">
                           <h3 className="text-xl font-semibold text-gray-900">{exam.title}</h3>
                           <span className={`px-3 py-1 text-sm font-medium rounded-full border ${getStatusColor(exam.status)}`}>
                             {exam.status}
@@ -340,9 +350,13 @@ export default function ExamsPage() {
                           </div>
                         </div>
                       </div>
-                      <div className="flex items-center gap-3 ml-6">
-                        <button className="p-2 rounded-lg bg-blue-100 text-blue-600 hover:bg-blue-200 transition-colors duration-200" title="View results">
-                          <BookOpen className="w-5 h-5" />
+                      <div className="flex items-center gap-3 md:ml-6">
+                        <button
+                          onClick={() => handleDelete(exam)}
+                          className="p-2 rounded-lg bg-red-100 text-red-600 hover:bg-red-200 transition-colors duration-200"
+                          title="Delete exam"
+                        >
+                          <Trash2 className="w-5 h-5" />
                         </button>
                       </div>
                     </div>

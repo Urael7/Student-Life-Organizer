@@ -4,7 +4,8 @@ import Sidebar from '../../components/Sidebar'
 import { useState } from 'react'
 import { Upload, FileText, FileImage, FileVideo, Archive, X, ArrowLeft } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { createResource } from '@/lib/api'
+import { createResource, errorMessage } from '@/lib/api'
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from '@/lib/config'
 import { useUser } from '../../components/UserProvider'
 import { useAppData } from '../../components/AppDataProvider'
 
@@ -22,6 +23,7 @@ export default function ResourcesUploadPage() {
   const { avatarSrc } = useUser()
   const { refreshStats } = useAppData()
 
+  const [error, setError] = useState('')
   const [isUploading, setIsUploading] = useState(false)
   const [uploadProgress, setUploadProgress] = useState(0)
   const [selectedFiles, setSelectedFiles] = useState<File[]>([])
@@ -86,14 +88,24 @@ export default function ResourcesUploadPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (selectedFiles.length === 0) {
-      alert('Please select at least one file to upload')
+      setError('Please select at least one file to upload')
       return
     }
     if (!formData.title || !formData.category) {
-      alert('Please fill in all required fields')
+      setError('Please fill in all required fields')
       return
     }
 
+    if (selectedFiles.reduce((sum, file) => sum + file.size, 0) > MAX_UPLOAD_BYTES) {
+      setError(`Your files add up to more than ${MAX_UPLOAD_MB} MB`)
+      return
+    }
+    if (formData.visibility === 'course' && !formData.courseCode.trim()) {
+      setError('Enter the course for a course-only resource')
+      return
+    }
+
+    setError('')
     setIsUploading(true)
     setUploadProgress(20)
 
@@ -116,11 +128,10 @@ export default function ResourcesUploadPage() {
       await createResource(data)
       setUploadProgress(100)
 
-      alert('Files uploaded successfully!')
       refreshStats()
       router.push('/resources')
     } catch (err) {
-      alert('Failed to upload resources')
+      setError(errorMessage(err, 'Failed to upload resources'))
     } finally {
       setIsUploading(false)
     }
@@ -175,6 +186,8 @@ export default function ResourcesUploadPage() {
         </header>
 
         <main className="max-w-4xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
+          {error && <div className="card p-4 text-sm text-red-600">{error}</div>}
+
           {/* Upload Form */}
           <form onSubmit={handleSubmit} className="space-y-8">
             {/* File Selection */}
@@ -187,7 +200,7 @@ export default function ResourcesUploadPage() {
               <div className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-blue-400 transition-colors duration-200">
                 <Upload className="w-16 h-16 text-gray-400 mx-auto mb-4" />
                 <h3 className="text-lg font-semibold text-gray-900 mb-2">Drop files here or click to browse</h3>
-                <p className="text-gray-600 mb-4">Support for PDF, images, videos, and documents up to 100MB</p>
+                <p className="text-gray-600 mb-4">Support for PDF, images, videos, and documents, up to {MAX_UPLOAD_MB} MB in total</p>
                 <label className="btn-primary cursor-pointer">
                   <input
                     type="file"
@@ -281,8 +294,13 @@ export default function ResourcesUploadPage() {
                     value={formData.courseCode}
                     onChange={handleInputChange}
                     className="input-field"
-                    placeholder="e.g., CS301, MATH201"
+                    placeholder="e.g., Mathematics"
                   />
+                  {formData.visibility === 'course' && (
+                    <p className="mt-1 text-xs text-gray-500">
+                      Shared with students who have a class with this exact name on their schedule.
+                    </p>
+                  )}
                 </div>
                 
                 <div>

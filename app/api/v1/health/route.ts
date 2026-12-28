@@ -1,17 +1,15 @@
 import { NextResponse } from 'next/server';
 import { connectDB } from '@/lib/db';
-import { seedDatabase } from '@/lib/seed';
+
+export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
     await connectDB();
-    await seedDatabase();
-    return NextResponse.json({ ok: true, service: 'lms-backend' });
-  } catch (error: any) {
-    console.error('Health check error:', error);
-    return NextResponse.json(
-      { ok: false, service: 'lms-backend', error: error?.message || String(error) },
-      { status: 500 }
-    );
+    return NextResponse.json({ ok: true, service: 'student-life-organizer' });
+  } catch (error) {
+    // The details can hold the database address, so they stay in the server log.
+    console.error('Health check failed:', error);
+    return NextResponse.json({ ok: false, service: 'student-life-organizer' }, { status: 503 });
   }
 }
