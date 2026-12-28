@@ -65,19 +65,19 @@
 
 @layer components {
   .btn-primary {
-    @apply bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium shadow-md hover:shadow-lg transform hover:-translate-y-0.5 transition-all duration-200;
+    @apply whitespace-nowrap bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium shadow-md hover:shadow-lg transform hover:-translate-y-0.5 transition-all duration-200;
   }
   
   .btn-secondary {
-    @apply bg-gray-200 hover:bg-gray-300 text-gray-800 px-4 py-2 rounded-lg font-medium shadow-md hover:shadow-lg transform hover:-translate-y-0.5 transition-all duration-200;
+    @apply whitespace-nowrap bg-gray-200 hover:bg-gray-300 text-gray-800 px-4 py-2 rounded-lg font-medium shadow-md hover:shadow-lg transform hover:-translate-y-0.5 transition-all duration-200;
   }
   
   .btn-danger {
-    @apply bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-medium shadow-md hover:shadow-lg transform hover:-translate-y-0.5 transition-all duration-200;
+    @apply whitespace-nowrap bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-medium shadow-md hover:shadow-lg transform hover:-translate-y-0.5 transition-all duration-200;
   }
   
   .btn-success {
-    @apply bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium shadow-md hover:shadow-lg transform hover:-translate-y-0.5 transition-all duration-200;
+    @apply whitespace-nowrap bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium shadow-md hover:shadow-lg transform hover:-translate-y-0.5 transition-all duration-200;
   }
 
   .card {
@@ -98,6 +98,44 @@
   
   .page-subtitle {
     @apply text-gray-600;
+  }
+
+  .modal-overlay {
+    @apply fixed inset-0 z-[60] flex overflow-y-auto overscroll-contain bg-black/50 p-4;
+  }
+
+  /* Auto margins center the panel, yet keep its top reachable when it is tall. */
+  .modal-panel {
+    @apply relative m-auto w-full max-w-md rounded-xl bg-white p-5 shadow-xl sm:p-8;
+  }
+
+  /* Small summary cards: two per row on phones, the full design from tablets up. */
+  .stat-grid {
+    @apply grid grid-cols-2 gap-3 md:gap-6;
+  }
+
+  @media (max-width: 767px) {
+    .stat-grid > .card {
+      @apply p-4;
+    }
+    .stat-grid > .card:last-child:nth-child(odd) {
+      @apply col-span-2;
+    }
+    .stat-grid > .card > div:first-child {
+      @apply mb-2 h-11 w-11;
+    }
+    .stat-grid > .card > div:first-child > svg {
+      @apply h-6 w-6;
+    }
+    .stat-grid > .card > h3 {
+      @apply mb-1 text-base;
+    }
+    .stat-grid > .card > p {
+      @apply text-sm;
+    }
+    .stat-grid > .card > p.font-bold {
+      @apply text-2xl;
+    }
   }
 
   .nav-item {
@@ -182,5 +220,45 @@
   .page-header > div {
     padding-left: 4.5rem;
     padding-right: 4.5rem;
+  }
+}
+
+@media (max-width: 639px) {
+  .page-header > div {
+    padding-top: 1.25rem;
+    padding-bottom: 1.25rem;
+  }
+
+  .page-header h1 + p {
+    display: none;
+  }
+}
+
+/* iOS zooms the page when a focused field has text smaller than 16px. */
+@media (max-width: 1023px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Icon buttons get a finger-sized target on touch screens. */
+@media (pointer: coarse) {
+  button[title]:not(.hidden),
+  button[aria-label]:not(.hidden),
+  label[title] {
+    display: inline-flex;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
   }
 }

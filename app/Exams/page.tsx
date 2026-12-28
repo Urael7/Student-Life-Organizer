@@ -140,7 +140,7 @@ export default function ExamsPage() {
     <div className="min-h-screen bg-gray-50 flex">
       <Sidebar />
      
-      <div className="flex-1">
+      <div className="flex-1 min-w-0">
         {/* Header */}
         <header className="page-header">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -152,7 +152,7 @@ export default function ExamsPage() {
               <div className="flex items-center space-x-4">
                 <button
                   onClick={handleProfileClick}
-                  className="w-12 h-12 rounded-full overflow-hidden shadow-lg hover:scale-110 transition-transform duration-200 cursor-pointer"
+                  className="hidden sm:block flex-shrink-0 w-12 h-12 rounded-full overflow-hidden shadow-lg hover:scale-110 transition-transform duration-200 cursor-pointer"
                 >
                   <img
                     src={avatarSrc}
@@ -165,12 +165,12 @@ export default function ExamsPage() {
           </div>
         </header>
 
-        <main className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
+        <main className="max-w-7xl mx-auto py-6 sm:py-8 px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
           {error && <div className="card p-4 text-sm text-red-600">{error}</div>}
 
           {/* Quick Stats */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-fade-in-up">
-            <div className="card p-6 text-center hover-lift">
+          <div className="stat-grid md:grid-cols-3 animate-fade-in-up">
+            <div className="card p-5 sm:p-6 text-center hover-lift">
               <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <Clock className="w-8 h-8 text-blue-600" />
               </div>
@@ -178,7 +178,7 @@ export default function ExamsPage() {
               <p className="text-3xl font-bold text-blue-600">{upcomingExams.length}</p>
             </div>
            
-            <div className="card p-6 text-center hover-lift">
+            <div className="card p-5 sm:p-6 text-center hover-lift">
               <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <CheckCircle className="w-8 h-8 text-green-600" />
               </div>
@@ -186,7 +186,7 @@ export default function ExamsPage() {
               <p className="text-3xl font-bold text-green-600">{completedExams.length}</p>
             </div>
            
-            <div className="card p-6 text-center hover-lift">
+            <div className="card p-5 sm:p-6 text-center hover-lift">
               <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <AlertCircle className="w-8 h-8 text-purple-600" />
               </div>
@@ -196,7 +196,7 @@ export default function ExamsPage() {
           </div>
 
           {/* Search + Filters */}
-          <div className="card p-6 animate-slide-in-left">
+          <div className="card p-5 sm:p-6 animate-slide-in-left">
             <div className="flex flex-col lg:flex-row gap-4 lg:items-center lg:justify-between">
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-3 text-gray-400 w-5 h-5" />
@@ -208,7 +208,7 @@ export default function ExamsPage() {
                   className="input-field pl-10"
                 />
               </div>
-              <div className="flex flex-wrap gap-3">
+              <div className="grid grid-cols-2 gap-3 lg:flex [&>:last-child:nth-child(odd)]:col-span-2">
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
@@ -232,9 +232,9 @@ export default function ExamsPage() {
 
           {/* Upcoming Exams */}
           {isLoading ? (
-            <div className="card p-8 text-center text-gray-600">Loading exams...</div>
+            <div className="card p-5 sm:p-8 text-center text-gray-600">Loading exams...</div>
           ) : (
-            <div className="card p-8 animate-fade-in-up">
+            <div className="card p-5 sm:p-8 animate-fade-in-up">
               <h2 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
                 <Clock className="w-6 h-6 text-blue-600" />
                 Upcoming Exams
@@ -247,13 +247,13 @@ export default function ExamsPage() {
                 {filteredExams.filter(exam => exam.status === 'Upcoming').sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()).map((exam, index) => (
                   <div
                     key={exam._id}
-                    className="p-6 border border-gray-200 rounded-lg hover-lift"
+                    className="p-4 sm:p-6 border border-gray-200 rounded-lg hover-lift"
                     style={{ animationDelay: `${index * 100}ms` }}
                   >
                     <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-                      <div className="flex-1">
+                      <div className="flex-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-3 mb-3">
-                          <h3 className="text-xl font-semibold text-gray-900">{exam.title}</h3>
+                          <h3 className="min-w-0 break-words text-xl font-semibold text-gray-900">{exam.title}</h3>
                           <span className={`px-3 py-1 text-sm font-medium rounded-full border ${getPriorityColor(exam.priority)}`}>
                             {exam.priority} Priority
                           </span>
@@ -306,7 +306,7 @@ export default function ExamsPage() {
 
           {/* Past Exams */}
           {!isLoading && (
-            <div className="card p-8 animate-slide-in-left">
+            <div className="card p-5 sm:p-8 animate-slide-in-left">
               <h2 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
                 <CheckCircle className="w-6 h-6 text-green-600" />
                 Past Exams
@@ -319,13 +319,13 @@ export default function ExamsPage() {
                 {filteredExams.filter(exam => exam.status !== 'Upcoming').sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).map((exam, index) => (
                   <div
                     key={exam._id}
-                    className="p-6 border border-gray-200 rounded-lg hover-lift"
+                    className="p-4 sm:p-6 border border-gray-200 rounded-lg hover-lift"
                     style={{ animationDelay: `${index * 100}ms` }}
                   >
                     <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-                      <div className="flex-1">
+                      <div className="flex-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-3 mb-3">
-                          <h3 className="text-xl font-semibold text-gray-900">{exam.title}</h3>
+                          <h3 className="min-w-0 break-words text-xl font-semibold text-gray-900">{exam.title}</h3>
                           <span className={`px-3 py-1 text-sm font-medium rounded-full border ${getStatusColor(exam.status)}`}>
                             {exam.status}
                           </span>
@@ -367,8 +367,8 @@ export default function ExamsPage() {
           )}
 
           {/* Quick Actions */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-fade-in-up">
-            <div className="card p-6 text-center hover-lift cursor-pointer" onClick={() => setIsAddModalOpen(true)}>
+          <div className="stat-grid md:grid-cols-3 animate-fade-in-up">
+            <div className="card p-5 sm:p-6 text-center hover-lift cursor-pointer" onClick={() => setIsAddModalOpen(true)}>
               <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <Plus className="w-8 h-8 text-blue-600" />
               </div>
@@ -376,7 +376,7 @@ export default function ExamsPage() {
               <p className="text-gray-600">Schedule a new exam</p>
             </div>
            
-            <div className="card p-6 text-center hover-lift cursor-pointer" onClick={handleGlobalMarkAsDone}>
+            <div className="card p-5 sm:p-6 text-center hover-lift cursor-pointer" onClick={handleGlobalMarkAsDone}>
               <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <CheckCircle className="w-8 h-8 text-green-600" />
               </div>
@@ -385,7 +385,7 @@ export default function ExamsPage() {
             </div>
            
             <div
-              className="card p-6 text-center hover-lift cursor-pointer"
+              className="card p-5 sm:p-6 text-center hover-lift cursor-pointer"
               onClick={() => router.push('/resources')}
             >
               <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -399,12 +399,12 @@ export default function ExamsPage() {
       </div>
 
       {isAddModalOpen && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 animate-fade-in-up">
-          <div className="bg-white p-8 rounded-lg max-w-md w-full relative">
+        <div className="modal-overlay">
+          <div className="modal-panel">
             <button
               onClick={() => setIsAddModalOpen(false)}
               className="absolute top-4 right-4 text-gray-500 hover:text-gray-700"
-            >
+             aria-label="Close">
               <XCircle className="w-6 h-6" />
             </button>
             <h2 className="text-2xl font-bold mb-4 text-gray-900">Add New Exam</h2>

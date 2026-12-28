@@ -23,7 +23,7 @@ export default function DashboardPage() {
       <Sidebar />
 
       {/* Main Content */}
-      <div className="flex-1">
+      <div className="flex-1 min-w-0">
         {/* Header */}
         <header className="page-header">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -35,9 +35,8 @@ export default function DashboardPage() {
               <div className="flex items-center space-x-4">
                 <button
                   onClick={handleProfileClick}
-                  className="w-12 h-12 rounded-full overflow-hidden shadow-lg hover:scale-110 transition-transform duration-200 cursor-pointer"
+                  className="hidden sm:block flex-shrink-0 w-12 h-12 rounded-full overflow-hidden shadow-lg hover:scale-110 transition-transform duration-200 cursor-pointer"
                 >
-                  { }
                   <img
                     src={avatarSrc}
                     alt="Profile"
@@ -49,10 +48,10 @@ export default function DashboardPage() {
           </div>
         </header>
 
-        <main className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
+        <main className="max-w-7xl mx-auto py-6 sm:py-8 px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
           {/* Quick Stats */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 animate-fade-in-up">
-            <div className="card p-6 text-center hover-lift">
+          <div className="stat-grid md:grid-cols-2 lg:grid-cols-4 animate-fade-in-up">
+            <div className="card p-5 sm:p-6 text-center hover-lift">
               <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <BookOpen className="w-8 h-8 text-blue-600" />
               </div>
@@ -60,7 +59,7 @@ export default function DashboardPage() {
               <p className="text-3xl font-bold text-blue-600">{stats?.counts?.activeCourses ?? 0}</p>
             </div>
             
-            <div className="card p-6 text-center hover-lift">
+            <div className="card p-5 sm:p-6 text-center hover-lift">
               <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <CheckCircle className="w-8 h-8 text-green-600" />
               </div>
@@ -68,7 +67,7 @@ export default function DashboardPage() {
               <p className="text-3xl font-bold text-green-600">{stats?.counts?.completedTasks ?? 0}</p>
             </div>
             
-            <div className="card p-6 text-center hover-lift">
+            <div className="card p-5 sm:p-6 text-center hover-lift">
               <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <Clock className="w-8 h-8 text-purple-600" />
               </div>
@@ -76,7 +75,7 @@ export default function DashboardPage() {
               <p className="text-3xl font-bold text-purple-600">{stats?.counts?.weeklyClassHours ?? 0}</p>
             </div>
             
-            <div className="card p-6 text-center hover-lift">
+            <div className="card p-5 sm:p-6 text-center hover-lift">
               <div className="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <ClipboardList className="w-8 h-8 text-orange-600" />
               </div>
@@ -86,8 +85,8 @@ export default function DashboardPage() {
           </div>
 
           {/* Quick Actions */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-slide-in-left">
-            <Link href="/Assignments" className="card p-6 text-center hover-lift cursor-pointer">
+          <div className="stat-grid md:grid-cols-3 animate-slide-in-left">
+            <Link href="/Assignments" className="card p-5 sm:p-6 text-center hover-lift cursor-pointer">
               <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <Plus className="w-8 h-8 text-blue-600" />
               </div>
@@ -95,7 +94,7 @@ export default function DashboardPage() {
               <p className="text-gray-600">Check your upcoming deadlines</p>
             </Link>
             
-            <Link href="/ClassSchedule" className="card p-6 text-center hover-lift cursor-pointer">
+            <Link href="/ClassSchedule" className="card p-5 sm:p-6 text-center hover-lift cursor-pointer">
               <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <Calendar className="w-8 h-8 text-green-600" />
               </div>
@@ -103,7 +102,7 @@ export default function DashboardPage() {
               <p className="text-gray-600">See today&#39;s classes</p>
             </Link>
             
-            <Link href="/BudgetTracker" className="card p-6 text-center hover-lift cursor-pointer">
+            <Link href="/BudgetTracker" className="card p-5 sm:p-6 text-center hover-lift cursor-pointer">
               <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <Wallet className="w-8 h-8 text-purple-600" />
               </div>
@@ -113,7 +112,7 @@ export default function DashboardPage() {
           </div>
 
           {/* Recent Activity */}
-          <div className="card p-8 animate-fade-in-up">
+          <div className="card p-5 sm:p-8 animate-fade-in-up">
             <h2 className="text-xl font-bold text-gray-900 mb-6 flex items-center gap-2">
               <Clock className="w-6 h-6 text-blue-600" />
               Recent Activity
@@ -122,11 +121,11 @@ export default function DashboardPage() {
             <div className="space-y-4">
               {stats && stats.recentAssignments && stats.recentAssignments.length > 0 ? (
                 stats.recentAssignments.map((assignment: Assignment) => (
-                  <div key={assignment._id} className="flex items-center gap-4 p-4 bg-gray-50 rounded-lg">
+                  <div key={assignment._id} className="flex flex-wrap items-center gap-x-4 gap-y-2 p-4 bg-gray-50 rounded-lg">
                     <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
                       <BookOpen className="w-5 h-5 text-blue-600" />
                     </div>
-                    <div className="flex-1">
+                    <div className="flex-1 min-w-[10rem]">
                       <p className="font-medium text-gray-900">{assignment.title}</p>
                       <p className="text-sm text-gray-600">{assignment.subject} - {assignment.status}</p>
                     </div>

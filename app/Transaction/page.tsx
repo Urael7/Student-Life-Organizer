@@ -248,7 +248,7 @@ export default function TransactionPage() {
     <div className="min-h-screen bg-gray-50 flex">
       <Sidebar />
       
-      <div className="flex-1">
+      <div className="flex-1 min-w-0">
         {/* Header */}
         <header className="page-header">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -260,7 +260,7 @@ export default function TransactionPage() {
               <div className="flex items-center space-x-4">
                 <button
                   onClick={handleProfileClick}
-                  className="w-12 h-12 rounded-full overflow-hidden shadow-lg hover:scale-110 transition-transform duration-200 cursor-pointer"
+                  className="hidden sm:block flex-shrink-0 w-12 h-12 rounded-full overflow-hidden shadow-lg hover:scale-110 transition-transform duration-200 cursor-pointer"
                 >
                   <img
                     src={avatarSrc}
@@ -273,49 +273,49 @@ export default function TransactionPage() {
           </div>
         </header>
 
-        <main className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8">
+        <main className="max-w-7xl mx-auto py-6 sm:py-8 px-4 sm:px-6 lg:px-8 space-y-6 sm:space-y-8">
           {error && <div className="card p-4 text-sm text-red-600">{error}</div>}
-          {isLoading && <div className="card p-8 text-center text-gray-600">Loading transactions...</div>}
+          {isLoading && <div className="card p-5 sm:p-8 text-center text-gray-600">Loading transactions...</div>}
 
           {/* Quick Stats */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 animate-fade-in-up">
-            <div className="card p-6 text-center hover-lift">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6 animate-fade-in-up">
+            <div className="card p-5 sm:p-6 text-center hover-lift">
               <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <TrendingUp className="w-8 h-8 text-green-600" />
               </div>
               <h3 className="text-lg font-semibold text-gray-900 mb-2">Total Income</h3>
-              <p className="text-3xl font-bold text-green-600">ETB {totalIncome.toFixed(2)}</p>
+              <p className="text-2xl font-bold break-words text-green-600">ETB {totalIncome.toFixed(2)}</p>
             </div>
             
-            <div className="card p-6 text-center hover-lift">
+            <div className="card p-5 sm:p-6 text-center hover-lift">
               <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <TrendingDown className="w-8 h-8 text-red-600" />
               </div>
               <h3 className="text-lg font-semibold text-gray-900 mb-2">Total Expenses</h3>
-              <p className="text-3xl font-bold text-red-600">ETB {totalExpenses.toFixed(2)}</p>
+              <p className="text-2xl font-bold break-words text-red-600">ETB {totalExpenses.toFixed(2)}</p>
             </div>
             
-            <div className="card p-6 text-center hover-lift">
+            <div className="card p-5 sm:p-6 text-center hover-lift">
               <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <DollarSign className="w-8 h-8 text-blue-600" />
               </div>
               <h3 className="text-lg font-semibold text-gray-900 mb-2">Net Amount</h3>
-              <p className={`text-3xl font-bold ${netAmount >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                ETB {Math.abs(netAmount).toFixed(2)}
+              <p className={`text-2xl font-bold break-words ${netAmount >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                ETB {netAmount.toFixed(2)}
               </p>
             </div>
             
-            <div className="card p-6 text-center hover-lift">
+            <div className="card p-5 sm:p-6 text-center hover-lift">
               <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <Calendar className="w-8 h-8 text-purple-600" />
               </div>
               <h3 className="text-lg font-semibold text-gray-900 mb-2">Completed</h3>
-              <p className="text-3xl font-bold text-purple-600">{completedTransactions}</p>
+              <p className="text-2xl font-bold break-words text-purple-600">{completedTransactions}</p>
             </div>
           </div>
 
           {/* Search + Filters */}
-          <div className="card p-6 animate-slide-in-left">
+          <div className="card p-5 sm:p-6 animate-slide-in-left">
             <div className="flex flex-col lg:flex-row gap-4 lg:items-center lg:justify-between">
               <div className="relative flex-1">
                 <Search className="absolute left-3 top-3 text-gray-400 w-5 h-5" />
@@ -327,7 +327,7 @@ export default function TransactionPage() {
                   className="input-field pl-10"
                 />
               </div>
-              <div className="flex flex-wrap gap-3">
+              <div className="grid grid-cols-2 gap-3 lg:flex [&>:last-child:nth-child(odd)]:col-span-2">
                 <select
                   value={typeFilter}
                   onChange={(e) => setTypeFilter(e.target.value)}
@@ -374,19 +374,19 @@ export default function TransactionPage() {
             {filteredTransactions.map((transaction, index) => (
               <div
                 key={transaction.id}
-                className="card p-6 hover-lift"
+                className="card p-5 sm:p-6 hover-lift"
                 style={{ animationDelay: `${index * 100}ms` }}
               >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-4">
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                  <div className="flex items-start gap-4 min-w-0">
                     <div className={`p-3 rounded-lg ${
                       transaction.type === 'income' ? 'bg-green-100' : 'bg-red-100'
                     }`}>
                       {getTypeIcon(transaction.type)}
                     </div>
-                    <div>
-                      <h3 className="text-lg font-semibold text-gray-900 mb-1">{transaction.description}</h3>
-                      <div className="flex items-center gap-4 text-sm text-gray-600">
+                    <div className="min-w-0">
+                      <h3 className="text-lg font-semibold text-gray-900 mb-1 break-words">{transaction.description}</h3>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-600">
                         <span className="flex items-center gap-1">
                           <Calendar className="w-4 h-4" />
                           {transaction.date}
@@ -400,14 +400,14 @@ export default function TransactionPage() {
                     </div>
                   </div>
                   
-                  <div className="flex items-center gap-4">
-                    <div className="text-right">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="lg:text-right">
                       <p className={`text-xl font-bold ${
                         transaction.type === 'income' ? 'text-green-600' : 'text-red-600'
                       }`}>
                         {transaction.type === 'income' ? '+' : '-'}ETB {transaction.amount.toFixed(2)}
                       </p>
-                      <div className="flex items-center gap-2 mt-1">
+                      <div className="flex flex-wrap items-center gap-2 mt-1">
                         <span className={`px-2 py-1 text-xs font-medium rounded-full border ${getStatusColor(transaction.status)}`}>
                           {transaction.status}
                         </span>
@@ -452,6 +452,7 @@ export default function TransactionPage() {
                   setTypeFilter('All Types');
                   setCategoryFilter('All Categories');
                   setStatusFilter('All Status');
+                  setDateRange('All Time');
                 }}
                 className="btn-primary"
               >
@@ -462,7 +463,7 @@ export default function TransactionPage() {
 
           {/* Quick Actions */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-fade-in-up">
-            <div className="card p-6 text-center hover-lift cursor-pointer" onClick={() => setIsAddModalOpen(true)}>
+            <div className="card p-5 sm:p-6 text-center hover-lift cursor-pointer" onClick={() => setIsAddModalOpen(true)}>
               <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <Plus className="w-8 h-8 text-blue-600" />
               </div>
@@ -474,8 +475,8 @@ export default function TransactionPage() {
       </div>
 
       {isAddModalOpen && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white p-8 rounded-lg max-w-md w-full">
+        <div className="modal-overlay">
+          <div className="modal-panel">
             <h2 className="text-2xl font-bold mb-4">Add New Transaction</h2>
             <form onSubmit={handleAddSubmit}>
               <input
@@ -489,6 +490,8 @@ export default function TransactionPage() {
               <input
                 name="amount"
                 type="number"
+                step="0.01"
+                min="0.01"
                 value={newTransaction.amount}
                 onChange={handleInputChange}
                 placeholder="Amount"
@@ -553,17 +556,17 @@ export default function TransactionPage() {
       )}
 
       {isViewModalOpen && selectedTransaction && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white p-8 rounded-lg max-w-md w-full">
+        <div className="modal-overlay">
+          <div className="modal-panel">
             <h2 className="text-2xl font-bold mb-4">Transaction Details</h2>
-            <p><strong>Description:</strong> {selectedTransaction.description}</p>
-            <p><strong>Amount:</strong> ETB {selectedTransaction.amount.toFixed(2)}</p>
-            <p><strong>Type:</strong> {selectedTransaction.type}</p>
-            <p><strong>Category:</strong> {selectedTransaction.category}</p>
-            <p><strong>Date:</strong> {selectedTransaction.date}</p>
-            <p><strong>Status:</strong> {selectedTransaction.status}</p>
-            <p><strong>Payment Method:</strong> {selectedTransaction.paymentMethod}</p>
-            <p><strong>Reference:</strong> {selectedTransaction.reference}</p>
+            <p className="break-words"><strong>Description:</strong> {selectedTransaction.description}</p>
+            <p className="break-words"><strong>Amount:</strong> ETB {selectedTransaction.amount.toFixed(2)}</p>
+            <p className="break-words"><strong>Type:</strong> {selectedTransaction.type}</p>
+            <p className="break-words"><strong>Category:</strong> {selectedTransaction.category}</p>
+            <p className="break-words"><strong>Date:</strong> {selectedTransaction.date}</p>
+            <p className="break-words"><strong>Status:</strong> {selectedTransaction.status}</p>
+            <p className="break-words"><strong>Payment Method:</strong> {selectedTransaction.paymentMethod}</p>
+            <p className="break-words"><strong>Reference:</strong> {selectedTransaction.reference}</p>
             <button 
               onClick={() => setIsViewModalOpen(false)} 
               className="w-full bg-gray-200 text-gray-800 py-2 rounded-lg hover:bg-gray-300 transition-colors mt-4"
@@ -575,8 +578,8 @@ export default function TransactionPage() {
       )}
 
       {isEditModalOpen && selectedTransaction && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white p-8 rounded-lg max-w-md w-full">
+        <div className="modal-overlay">
+          <div className="modal-panel">
             <h2 className="text-2xl font-bold mb-4">Edit Transaction</h2>
             <form onSubmit={handleEditSubmit}>
               <input
@@ -590,6 +593,8 @@ export default function TransactionPage() {
               <input
                 name="amount"
                 type="number"
+                step="0.01"
+                min="0.01"
                 value={newTransaction.amount}
                 onChange={handleInputChange}
                 placeholder="Amount"
