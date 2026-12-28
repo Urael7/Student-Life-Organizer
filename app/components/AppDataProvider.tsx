@@ -3,7 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { DashboardSummary, getDashboardSummary } from '@/lib/api';
-import { PUBLIC_PATHS } from '@/lib/publicPaths';
+import { subjectStyle } from '@/lib/subjects';
+import { isAppPath } from '@/lib/appPaths';
 
 interface AppDataContextValue {
   stats: DashboardSummary | null;
@@ -28,7 +29,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (PUBLIC_PATHS.includes(pathname)) {
+    if (!isAppPath(pathname)) {
       setStats(null);
       setIsLoading(false);
       return;
@@ -68,6 +69,10 @@ export function useAppData() {
   return context;
 }
 
-export function useAppDataOptional() {
-  return useContext(AppDataContext);
+const NO_SUBJECTS: string[] = [];
+
+/** Gives any subject the same colour on every page. */
+export function useSubjectStyle() {
+  const order = useAppData().stats?.subjects ?? NO_SUBJECTS;
+  return useCallback((subject: string) => subjectStyle(subject, order), [order]);
 }

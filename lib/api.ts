@@ -101,26 +101,30 @@ export async function deleteNotification(id: string): Promise<void> {
   await api.delete(`/notifications/${id}`);
 }
 
+export interface Deadline {
+  id: string;
+  kind: 'assignment' | 'exam';
+  title: string;
+  subject: string;
+  date: string;
+}
+
 export interface DashboardSummary {
   counts: {
     assignments: number;
     completedTasks: number;
     pendingTasks: number;
+    overdueTasks: number;
     activeCourses: number;
     weeklyClassHours: number;
     upcomingExams: number;
-    notifications: number;
     unreadNotifications: number;
-    resources: number;
-    transactions: number;
   };
-  finance: {
-    income: number;
-    expense: number;
-    net: number;
-  };
-  recentAssignments: Assignment[];
-  recentNotifications: AppNotification[];
+  classesToday: ScheduleItem[];
+  deadlines: Deadline[];
+  budget: CurrentBudget;
+  /** Every subject in use, in the order that decides its colour. */
+  subjects: string[];
 }
 
 export async function getDashboardSummary(): Promise<DashboardSummary> {
@@ -133,7 +137,12 @@ export async function getAssignments(): Promise<Assignment[]> {
   return data;
 }
 
-export async function createAssignment(assignment: Omit<Assignment, '_id' | 'status' | 'completed'> & Partial<Pick<Assignment, 'status' | 'completed'>>): Promise<Assignment> {
+export type AssignmentInput = Pick<
+  Assignment,
+  'title' | 'subject' | 'description' | 'dueDate' | 'priority'
+>;
+
+export async function createAssignment(assignment: AssignmentInput): Promise<Assignment> {
   const { data } = await api.post<Assignment>('/assignments', assignment);
   return data;
 }
@@ -231,7 +240,9 @@ export async function getExams(): Promise<Exam[]> {
   return data;
 }
 
-export async function createExam(exam: Omit<Exam, '_id' | 'status' | 'priority'> & Partial<Pick<Exam, 'status' | 'priority'>>): Promise<Exam> {
+export type ExamInput = Omit<Exam, '_id' | 'status'>;
+
+export async function createExam(exam: ExamInput): Promise<Exam> {
   const { data } = await api.post<Exam>('/exams', exam);
   return data;
 }
@@ -252,7 +263,6 @@ export interface ScheduleItem {
   subject: string;
   room: string;
   professor: string;
-  color: string;
 }
 
 export async function getSchedule(): Promise<ScheduleItem[]> {
@@ -262,6 +272,14 @@ export async function getSchedule(): Promise<ScheduleItem[]> {
 
 export async function createScheduleItem(item: Omit<ScheduleItem, '_id'>): Promise<ScheduleItem> {
   const { data } = await api.post<ScheduleItem>('/schedule', item);
+  return data;
+}
+
+export async function updateScheduleItem(
+  id: string,
+  updates: Omit<ScheduleItem, '_id'>
+): Promise<ScheduleItem> {
+  const { data } = await api.patch<ScheduleItem>(`/schedule/${id}`, updates);
   return data;
 }
 
@@ -287,9 +305,9 @@ export async function getTransactions(): Promise<ApiTransaction[]> {
   return data;
 }
 
-export async function createTransaction(
-  item: Omit<ApiTransaction, '_id' | 'createdAt'>
-): Promise<ApiTransaction> {
+export type TransactionInput = Omit<ApiTransaction, '_id' | 'createdAt'>;
+
+export async function createTransaction(item: TransactionInput): Promise<ApiTransaction> {
   const { data } = await api.post<ApiTransaction>('/transactions', item);
   return data;
 }

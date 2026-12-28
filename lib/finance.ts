@@ -43,3 +43,12 @@ export function analyzeSpending(items: MoneyItem[], count: number, today: string
 
   return { monthly, categories };
 }
+
+/** `1250.5` -> `ETB 1,250.50` */
+export function formatMoney(amount: number): string {
+  const value = Math.abs(amount).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return `${amount < 0 ? '-' : ''}ETB ${value}`;
+}

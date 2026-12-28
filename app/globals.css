@@ -1,264 +1,152 @@
+@import '@fontsource-variable/figtree';
+@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource-variable/noto-sans-ethiopic';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Every colour in the app comes from these tokens (see tailwind.config.js), so a
+ * theme is one block of values and text always changes together with its surface.
+ */
+:root {
+  color-scheme: light;
+  --canvas: 246 248 247;
+  --surface: 255 255 255;
+  --subtle: 236 241 238;
+  --line: 220 227 223;
+  --line-strong: 137 153 145;
+  --ink: 20 36 29;
+  --muted: 81 98 90;
+  --brand: 17 104 77;
+  --brand-hover: 12 82 60;
+  --on-brand: 255 255 255;
+  --brand-soft: 222 240 232;
+  --warn: 140 80 4;
+  --warn-fill: 206 132 16;
+  --warn-soft: 253 239 208;
+  --danger: 176 35 36;
+  --danger-soft: 253 231 229;
+  --info: 32 84 160;
+  --info-soft: 226 236 251;
+
+  /* Subject colours, assigned by name in lib/subjects.ts */
+  --subject-1: #17805f;
+  --subject-2: #c77f0a;
+  --subject-3: #3a6bd0;
+  --subject-4: #cf4b33;
+  --subject-5: #7f52c6;
+  --subject-6: #b83b7e;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: 14 21 18;
+  --surface: 21 30 26;
+  --subtle: 31 42 37;
+  --line: 44 58 51;
+  --line-strong: 104 124 114;
+  --ink: 231 240 235;
+  --muted: 158 177 168;
+  --brand: 92 205 163;
+  --brand-hover: 126 221 184;
+  --on-brand: 7 34 24;
+  --brand-soft: 24 59 46;
+  --warn: 243 190 98;
+  --warn-fill: 243 190 98;
+  --warn-soft: 61 45 17;
+  --danger: 250 146 140;
+  --danger-soft: 71 28 28;
+  --info: 143 184 250;
+  --info-soft: 25 43 76;
+
+  --subject-1: #2fa57e;
+  --subject-2: #c68a22;
+  --subject-3: #5b8aea;
+  --subject-4: #e06a52;
+  --subject-5: #9270e8;
+  --subject-6: #d95c90;
+}
+
 @layer base {
-  * {
-    @apply transition-all duration-200 ease-in-out;
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 5rem;
   }
-  
+
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+
   body {
-    @apply text-slate-900 bg-slate-50;
-  }
-  
-  h1, h2, h3, h4, h5, h6 {
-    @apply text-slate-900 font-semibold;
-  }
-  
-  p, span, div {
-    @apply text-slate-900;
-  }
-  
-  input::placeholder, textarea::placeholder {
-    @apply text-gray-500;
+    @apply bg-canvas font-sans text-ink antialiased;
   }
 
-  html[data-theme='dark'] body {
-    @apply bg-slate-950 text-slate-100;
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
 
-  html[data-theme='dark'] h1,
-  html[data-theme='dark'] h2,
-  html[data-theme='dark'] h3,
-  html[data-theme='dark'] h4,
-  html[data-theme='dark'] h5,
-  html[data-theme='dark'] h6,
-  html[data-theme='dark'] p,
-  html[data-theme='dark'] span,
-  html[data-theme='dark'] label,
-  html[data-theme='dark'] a,
-  html[data-theme='dark'] button {
-    color: #e2e8f0 !important;
+  :focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-brand;
   }
 
-  html[data-theme='dark'] .bg-white,
-  html[data-theme='dark'] .bg-gray-50,
-  html[data-theme='dark'] .bg-gray-100,
-  html[data-theme='dark'] .bg-gray-200 {
-    background-color: #0f172a !important;
-  }
-
-  html[data-theme='dark'] .text-gray-900,
-  html[data-theme='dark'] .text-gray-800,
-  html[data-theme='dark'] .text-gray-700,
-  html[data-theme='dark'] .text-gray-600,
-  html[data-theme='dark'] .text-gray-500,
-  html[data-theme='dark'] .text-black {
-    color: #e2e8f0 !important;
-  }
-
-  html[data-theme='dark'] .border-gray-200,
-  html[data-theme='dark'] .border-gray-300 {
-    border-color: #334155 !important;
+  ::selection {
+    @apply bg-brand text-on-brand;
   }
 }
 
 @layer components {
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-lg px-4 text-[0.9375rem] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+  }
   .btn-primary {
-    @apply whitespace-nowrap bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium shadow-md hover:shadow-lg transform hover:-translate-y-0.5 transition-all duration-200;
+    @apply bg-brand text-on-brand hover:bg-brand-hover;
   }
-  
   .btn-secondary {
-    @apply whitespace-nowrap bg-gray-200 hover:bg-gray-300 text-gray-800 px-4 py-2 rounded-lg font-medium shadow-md hover:shadow-lg transform hover:-translate-y-0.5 transition-all duration-200;
+    @apply border border-line bg-surface text-ink hover:bg-subtle;
   }
-  
   .btn-danger {
-    @apply whitespace-nowrap bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-medium shadow-md hover:shadow-lg transform hover:-translate-y-0.5 transition-all duration-200;
+    @apply text-danger hover:bg-danger-soft;
   }
-  
-  .btn-success {
-    @apply whitespace-nowrap bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg font-medium shadow-md hover:shadow-lg transform hover:-translate-y-0.5 transition-all duration-200;
-  }
-
-  .card {
-    @apply bg-white rounded-xl shadow-md hover:shadow-xl transform hover:-translate-y-1 transition-all duration-300;
+  .btn-icon {
+    @apply inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-subtle hover:text-ink;
   }
 
-  .input-field {
-    @apply w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all duration-200 bg-white text-slate-900;
+  /* 16px text keeps iOS from zooming the page when a field is focused. */
+  .input {
+    @apply min-h-11 w-full min-w-0 rounded-lg border border-line-strong bg-surface px-3 py-2 text-base text-ink placeholder:text-muted focus:border-brand focus:outline focus:outline-1 focus:outline-brand;
   }
 
-  .page-header {
-    @apply bg-white shadow-sm border-b border-gray-200;
-  }
-  
-  .page-title {
-    @apply text-2xl font-bold text-gray-900;
-  }
-  
-  .page-subtitle {
-    @apply text-gray-600;
+  .panel {
+    @apply rounded-xl border border-line bg-surface;
   }
 
-  .modal-overlay {
-    @apply fixed inset-0 z-[60] flex overflow-y-auto overscroll-contain bg-black/50 p-4;
+  .link {
+    @apply font-semibold text-brand underline-offset-4 hover:underline;
   }
 
-  /* Auto margins center the panel, yet keep its top reachable when it is tall. */
-  .modal-panel {
-    @apply relative m-auto w-full max-w-md rounded-xl bg-white p-5 shadow-xl sm:p-8;
+  .subject-fill {
+    background-color: color-mix(in srgb, var(--tone) 20%, rgb(var(--surface)));
+  }
+  .subject-dot {
+    background-color: var(--tone);
   }
 
-  /* Small summary cards: two per row on phones, the full design from tablets up. */
-  .stat-grid {
-    @apply grid grid-cols-2 gap-3 md:gap-6;
-  }
-
-  @media (max-width: 767px) {
-    .stat-grid > .card {
-      @apply p-4;
-    }
-    .stat-grid > .card:last-child:nth-child(odd) {
-      @apply col-span-2;
-    }
-    .stat-grid > .card > div:first-child {
-      @apply mb-2 h-11 w-11;
-    }
-    .stat-grid > .card > div:first-child > svg {
-      @apply h-6 w-6;
-    }
-    .stat-grid > .card > h3 {
-      @apply mb-1 text-base;
-    }
-    .stat-grid > .card > p {
-      @apply text-sm;
-    }
-    .stat-grid > .card > p.font-bold {
-      @apply text-2xl;
-    }
-  }
-
-  .nav-item {
-    @apply flex items-center px-4 py-3 rounded-lg transition-all duration-200 hover:bg-gray-100 hover:scale-105;
-  }
-  
-  .nav-item.active {
-    @apply bg-blue-100 text-blue-600;
-  }
-
-  .hover-lift {
-    @apply transform hover:-translate-y-1 hover:shadow-lg transition-all duration-200;
-  }
-  
-  .hover-scale {
-    @apply transform hover:scale-105 transition-all duration-200;
-  }
-  
-  .hover-glow {
-    @apply hover:shadow-lg hover:shadow-blue-500/25 transition-all duration-200;
-  }
-
-  html[data-theme='dark'] .card,
-  html[data-theme='dark'] .page-header,
-  html[data-theme='dark'] .input-field,
-  html[data-theme='dark'] .nav-item {
-    background-color: #0f172a;
-    color: #e2e8f0;
-  }
-
-  html[data-theme='dark'] .input-field {
-    @apply bg-slate-900 border-slate-700 text-slate-100;
-  }
-}
-
-/* Custom animations */
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes slideInLeft {
-  from {
-    opacity: 0;
-    transform: translateX(-20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
-}
-
-@keyframes pulse {
-  0%, 100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.7;
-  }
-}
-
-.animate-fade-in-up {
-  animation: fadeInUp 0.6s ease-out;
-}
-
-.animate-slide-in-left {
-  animation: slideInLeft 0.6s ease-out;
-}
-
-.animate-pulse-slow {
-  animation: pulse 2s infinite;
-}
-
-/* Keeps page titles and avatars clear of the fixed menu and theme buttons. */
-@media (max-width: 1439px) {
-  .page-header > div {
-    padding-left: 4.5rem;
-    padding-right: 4.5rem;
-  }
-}
-
-@media (max-width: 639px) {
-  .page-header > div {
-    padding-top: 1.25rem;
-    padding-bottom: 1.25rem;
-  }
-
-  .page-header h1 + p {
-    display: none;
-  }
-}
-
-/* iOS zooms the page when a focused field has text smaller than 16px. */
-@media (max-width: 1023px) {
-  input,
-  select,
-  textarea {
-    font-size: 16px !important;
-  }
-}
-
-/* Icon buttons get a finger-sized target on touch screens. */
-@media (pointer: coarse) {
-  button[title]:not(.hidden),
-  button[aria-label]:not(.hidden),
-  label[title] {
-    display: inline-flex;
-    min-width: 2.75rem;
-    min-height: 2.75rem;
-    align-items: center;
-    justify-content: center;
+  dialog::backdrop {
+    background-color: rgb(8 16 12 / 0.55);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
-    animation: none !important;
-    transition: none !important;
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
   }
 }
